@@ -1,0 +1,54 @@
+{
+    "metadata": {
+        "instansi": "Mandiri Taspen",
+        "unit": "KCP Cibinong",
+        "aplikasi": "Absensi Karyawan & Atasan",
+        "bulan": "2026-10",
+        "namaBulan": "Oktober 2026",
+        "eksporPada": "2026-10-20T05:40:54+00:00",
+        "cakupan": "Semua Karyawan Terdaftar",
+        "totalKehadiran": 1,
+        "totalCuti": 1,
+        "totalIzin": 1
+    },
+    "kehadiran": [
+        {
+            "id": "9f632f56-7989-4c36-8f26-58398e1fabdf",
+            "userId": "59c118f7-8319-438f-8938-00beeee87313",
+            "name": "Calvin Emerson Leonardi",
+            "date": "2026-10-20",
+            "checkIn": "08.24",
+            "checkOut": null,
+            "overtimeCheckIn": null,
+            "overtimeCheckOut": null,
+            "note": ""
+        }
+    ],
+    "cuti": [
+        {
+            "id": "ff28daa6-8790-424d-adfc-0877ab6b3f1c",
+            "userId": "59c118f7-8319-438f-8938-00beeee87313",
+            "employeeName": "Calvin Emerson Leonardi",
+            "leaveType": "Cuti Sakit (Surat Dokter)",
+            "startDate": "2026-10-20",
+            "endDate": "2026-10-20",
+            "days": "1.0",
+            "reason": "lagi aslam",
+            "supervisorName": "Branch Manager (Kepala Cabang)",
+            "status": "Menunggu Persetujuan Atasan"
+        }
+    ],
+    "izin": [
+        {
+            "id": "ce2095da-27dd-45a7-9bd1-3848c2cf3b7a",
+            "userId": "59c118f7-8319-438f-8938-00beeee87313",
+            "employeeName": "Calvin Emerson Leonardi",
+            "permissionType": "Izin Datang Terlambat",
+            "date": "2026-10-20",
+            "duration": "Sebagian Hari (Jam Kerja)",
+            "timeRange": "07.40",
+            "reason": "macet",
+            "status": "Disetujui"
+        }
+    ]
+}

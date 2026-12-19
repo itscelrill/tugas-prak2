@@ -1,0 +1,1276 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:flutter/material.dart';
+import '../../../../core/constants/app_constants.dart';
+import '../../../../core/utils/date_time_utils.dart';
+import '../../../../data/models/attendance_record.dart';
+import '../../../core/widgets/sinergo_widgets.dart';
+import '../../auth/view_models/auth_view_model.dart';
+import '../view_models/employee_view_model.dart';
+
+class EmployeeShell extends StatefulWidget {
+  const EmployeeShell({
+    super.key,
+    required this.viewModel,
+    required this.authViewModel,
+  });
+
+  final EmployeeViewModel viewModel;
+  final AuthViewModel authViewModel;
+
+  @override
+  State<EmployeeShell> createState() => _EmployeeShellState();
+}
+
+class _EmployeeShellState extends State<EmployeeShell> {
+  int _selectedIndex = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.viewModel,
+      builder: (context, _) {
+        final vm = widget.viewModel;
+        final isWide = MediaQuery.of(context).size.width >= 900;
+
+        final pages = [
+          _EmployeeHomeTab(vm: vm),
+          _EmployeeHistoryTab(vm: vm),
+          _EmployeeRequestsTab(vm: vm),
+          _EmployeeAnnouncementsTab(vm: vm),
+          _EmployeeProfileTab(vm: vm, authVm: widget.authViewModel),
+        ];
+
+        const destinations = [
+          NavigationDestination(
+            icon: Icon(Icons.fingerprint_rounded),
+            label: 'Presensi',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.history_rounded),
+            label: 'Riwayat',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.event_note_rounded),
+            label: 'Cuti & Izin',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.campaign_outlined),
+            label: 'Pengumuman',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline_rounded),
+            label: 'Profil',
+          ),
+        ];
+
+        return Scaffold(
+          appBar: AppBar(
+            title: Row(
+              children: [
+                if (isWide) ...[
+                  const BrandLogosRow(height: 22, darkBackground: true),
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  child: Text(
+                    'Halo, ${vm.user.fullName}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              if (isWide)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: DbStatusChip(
+                    connected: vm.isDbConnected,
+                    dbName: vm.dbName,
+                    onTap: vm.refreshData,
+                  ),
+                ),
+              IconButton(
+                tooltip: 'Segarkan data dari MySQL',
+                onPressed: vm.isBusy ? null : vm.refreshData,
+                icon: const Icon(Icons.refresh_rounded),
+              ),
+            ],
+          ),
+          body: Row(
+            children: [
+              if (isWide)
+                NavigationRail(
+                  selectedIndex: _selectedIndex,
+                  onDestinationSelected: (idx) => setState(() => _selectedIndex = idx),
+                  labelType: NavigationRailLabelType.all,
+                  destinations: destinations
+                      .map(
+                        (d) => NavigationRailDestination(
+                          icon: d.icon,
+                          label: Text(d.label),
+                        ),
+                      )
+                      .toList(),
+                ),
+              Expanded(
+                child: Column(
+                  children: [
+                    if (vm.statusMessage != null)
+                      Container(
+                        width: double.infinity,
+                        color: vm.statusIsError ? AppConstants.dangerBg : AppConstants.successBg,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        child: Text(
+                          vm.statusMessage!,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: vm.statusIsError
+                                ? AppConstants.dangerFg
+                                : AppConstants.successFg,
+                          ),
+                        ),
+                      ),
+                    Expanded(
+                      child: IndexedStack(
+                        index: _selectedIndex,
+                        children: pages,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          bottomNavigationBar: isWide
+              ? null
+              : NavigationBar(
+                  selectedIndex: _selectedIndex,
+                  onDestinationSelected: (idx) => setState(() => _selectedIndex = idx),
+                  destinations: destinations,
+                ),
+        );
+      },
+    );
+  }
+}
+
+class _EmployeeHomeTab extends StatefulWidget {
+  const _EmployeeHomeTab({required this.vm});
+  final EmployeeViewModel vm;
+
+  @override
+  State<_EmployeeHomeTab> createState() => _EmployeeHomeTabState();
+}
+
+class _EmployeeHomeTabState extends State<_EmployeeHomeTab> {
+  final _noteCtrl = TextEditingController();
+  late Timer _clockTimer;
+  DateTime _nowWib = DateTimeUtils.nowWib();
+
+  @override
+  void initState() {
+    super.initState();
+    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) {
+        setState(() => _nowWib = DateTimeUtils.nowWib());
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _clockTimer.cancel();
+    _noteCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = widget.vm;
+    final policy = vm.branchPolicy;
+    final today = vm.todayRecord;
+    final todayEval = DateTimeUtils.evaluateAttendance(
+      checkIn: today?.checkIn,
+      checkOut: today?.checkOut,
+      policyCheckIn: policy.checkinTime,
+      lateToleranceMinutes: policy.lateTolerance,
+      policyCheckOut: policy.checkoutTime,
+    );
+
+    final thisMonthPrefix = DateTimeUtils.toIsoDate(_nowWib).substring(0, 7);
+    final monthRows = vm.myAttendance.where((r) => r.date.startsWith(thisMonthPrefix)).toList();
+    var countOnTime = 0;
+    var countLate = 0;
+    var countOvertime = 0;
+    for (final r in monthRows) {
+      final ev = DateTimeUtils.evaluateAttendance(
+        checkIn: r.checkIn,
+        checkOut: r.checkOut,
+        policyCheckIn: policy.checkinTime,
+        lateToleranceMinutes: policy.lateTolerance,
+        policyCheckOut: policy.checkoutTime,
+      );
+      if (ev.checkInStatus == 'Tepat Waktu') countOnTime++;
+      if (ev.checkInStatus == 'Terlambat') countLate++;
+      if ((r.overtimeCheckIn ?? '').isNotEmpty) countOvertime++;
+    }
+
+    return RefreshIndicator(
+      onRefresh: vm.refreshData,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          // Hero Card Presensi WIB
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [AppConstants.navyDeep, AppConstants.navyBlue],
+              ),
+            ),
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: const Text(
+                          'KCP Cibinong • Waktu Indonesia Barat',
+                          style: TextStyle(
+                            color: AppConstants.goldBright,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        vm.user.specialization ?? 'Karyawan',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  DateTimeUtils.formatClockSeconds(_nowWib),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 32,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+                Text(
+                  DateTimeUtils.formatDateId(
+                    DateTimeUtils.toIsoDate(_nowWib),
+                    withDay: true,
+                    fullMonth: true,
+                  ),
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.85),
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+                  ),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      spacing: 16,
+                      runSpacing: 8,
+                      children: [
+                        _PolicyItem(label: 'Jam Masuk', value: '${policy.checkinTime} WIB'),
+                        _PolicyItem(label: 'Toleransi', value: '${policy.lateTolerance} mnt'),
+                        _PolicyItem(label: 'Jam Pulang', value: '${policy.checkoutTime} WIB'),
+                        _PolicyItem(label: 'Radius GPS', value: '${policy.geofenceRadius} m'),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _noteCtrl,
+                  decoration: InputDecoration(
+                    hintText: 'Catatan kegiatan / aktivitas hari ini (opsional)...',
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
+                      ),
+                      onPressed: vm.isBusy ? null : vm.captureSelfie,
+                      icon: const Icon(Icons.camera_alt_outlined, size: 17),
+                      label: Text(vm.lastCapturedPhoto != null ? 'Swafoto Siap' : 'Swafoto'),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        vm.gpsNote,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Colors.white.withValues(alpha: 0.8),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppConstants.goldBright,
+                        foregroundColor: AppConstants.navyDeep,
+                      ),
+                      onPressed: (vm.isBusy || (today?.checkIn ?? '').isNotEmpty)
+                          ? null
+                          : () => _submitAction('check-in'),
+                      icon: const Icon(Icons.login_rounded),
+                      label: Text(
+                        (today?.checkIn ?? '').isNotEmpty
+                            ? 'Sudah Masuk (${today!.checkIn})'
+                            : 'Absen Masuk',
+                      ),
+                    ),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: AppConstants.navyPrimary,
+                      ),
+                      onPressed: (vm.isBusy ||
+                              (today?.checkIn ?? '').isEmpty ||
+                              (today?.checkOut ?? '').isNotEmpty)
+                          ? null
+                          : () => _submitAction('check-out'),
+                      icon: const Icon(Icons.logout_rounded),
+                      label: Text(
+                        (today?.checkOut ?? '').isNotEmpty
+                            ? 'Sudah Pulang (${today!.checkOut})'
+                            : 'Absen Pulang',
+                      ),
+                    ),
+                    if ((today?.checkOut ?? '').isNotEmpty) ...[
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppConstants.goldBright,
+                          side: const BorderSide(color: AppConstants.goldBright),
+                        ),
+                        onPressed: (vm.isBusy || (today?.overtimeCheckIn ?? '').isNotEmpty)
+                            ? null
+                            : () => _submitAction('overtime-in'),
+                        icon: const Icon(Icons.more_time_rounded),
+                        label: Text(
+                          (today?.overtimeCheckIn ?? '').isNotEmpty
+                              ? 'Lembur Masuk (${today!.overtimeCheckIn})'
+                              : 'Mulai Lembur',
+                        ),
+                      ),
+                      if ((today?.overtimeCheckIn ?? '').isNotEmpty)
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Colors.white70),
+                          ),
+                          onPressed: (vm.isBusy || (today?.overtimeCheckOut ?? '').isNotEmpty)
+                              ? null
+                              : () => _submitAction('overtime-out'),
+                          icon: const Icon(Icons.check_circle_outline_rounded),
+                          label: Text(
+                            (today?.overtimeCheckOut ?? '').isNotEmpty
+                                ? 'Selesai Lembur (${today!.overtimeCheckOut})'
+                                : 'Selesai Lembur',
+                          ),
+                        ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Status Hari Ini
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Status Presensi Hari Ini',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: AppConstants.navyPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text('Masuk: ${today?.checkIn ?? '-'}'),
+                      StatusBadge.fromAttendanceStatus(todayEval.checkInStatus),
+                      Text('Pulang: ${today?.checkOut ?? '-'}'),
+                      StatusBadge.fromAttendanceStatus(todayEval.checkOutStatus),
+                      if (todayEval.workDurationMinutes > 0)
+                        Text(
+                          'Durasi: ${DateTimeUtils.formatDuration(todayEval.workDurationMinutes)}',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Ringkasan Bulan Ini
+          GridView.count(
+            crossAxisCount: MediaQuery.of(context).size.width >= 700 ? 4 : 2,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            childAspectRatio: 1.45,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            children: [
+              SummaryStatCard(
+                label: 'Hadir Bulan Ini',
+                value: '${monthRows.length}',
+                subtitle: 'Total hari tercatat',
+                accentColor: AppConstants.navyBlue,
+                icon: Icons.calendar_today_rounded,
+              ),
+              SummaryStatCard(
+                label: 'Tepat Waktu',
+                value: '$countOnTime',
+                subtitle: 'Masuk <= ${policy.checkinTime}',
+                accentColor: AppConstants.successFg,
+                icon: Icons.check_circle_outline_rounded,
+              ),
+              SummaryStatCard(
+                label: 'Terlambat',
+                value: '$countLate',
+                subtitle: 'Lewat toleransi ${policy.lateTolerance}m',
+                accentColor: AppConstants.warningFg,
+                icon: Icons.schedule_rounded,
+              ),
+              SummaryStatCard(
+                label: 'Hari Lembur',
+                value: '$countOvertime',
+                subtitle: 'Tercatat lembur',
+                accentColor: AppConstants.infoFg,
+                icon: Icons.nights_stay_outlined,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _submitAction(String action) async {
+    await widget.vm.recordAttendance(actionType: action, note: _noteCtrl.text);
+    if (!widget.vm.statusIsError) {
+      _noteCtrl.clear();
+    }
+  }
+}
+
+class _PolicyItem extends StatelessWidget {
+  final String label;
+  final String value;
+  const _PolicyItem({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 10),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _EmployeeHistoryTab extends StatefulWidget {
+  const _EmployeeHistoryTab({required this.vm});
+  final EmployeeViewModel vm;
+
+  @override
+  State<_EmployeeHistoryTab> createState() => _EmployeeHistoryTabState();
+}
+
+class _EmployeeHistoryTabState extends State<_EmployeeHistoryTab> {
+  String _selectedMonth = 'ALL';
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = widget.vm.myAttendance;
+    final months = <String>{
+      for (final r in rows)
+        if (r.date.length >= 7) r.date.substring(0, 7),
+    }.toList()
+      ..sort((a, b) => b.compareTo(a));
+
+    final filtered = _selectedMonth == 'ALL'
+        ? rows
+        : rows.where((r) => r.date.startsWith(_selectedMonth)).toList();
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Riwayat Kehadiran (${filtered.length} catatan)',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppConstants.navyPrimary,
+                  ),
+                ),
+              ),
+              DropdownButton<String>(
+                value: months.contains(_selectedMonth) ? _selectedMonth : 'ALL',
+                items: [
+                  const DropdownMenuItem(value: 'ALL', child: Text('Semua Bulan')),
+                  ...months.map((m) => DropdownMenuItem(value: m, child: Text(m))),
+                ],
+                onChanged: (v) => setState(() => _selectedMonth = v ?? 'ALL'),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: filtered.isEmpty
+              ? const Center(child: Text('Belum ada riwayat absensi.'))
+              : ListView.separated(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: filtered.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
+                  itemBuilder: (context, index) {
+                    final r = filtered[index];
+                    final ev = DateTimeUtils.evaluateAttendance(
+                      checkIn: r.checkIn,
+                      checkOut: r.checkOut,
+                      policyCheckIn: widget.vm.branchPolicy.checkinTime,
+                      lateToleranceMinutes: widget.vm.branchPolicy.lateTolerance,
+                      policyCheckOut: widget.vm.branchPolicy.checkoutTime,
+                    );
+                    return Card(
+                      child: ListTile(
+                        onTap: () => showAttendanceDetailModal(context, r, widget.vm.branchPolicy),
+                        title: Text(
+                          DateTimeUtils.formatDateId(r.date, withDay: true),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: [
+                              Text('Masuk: ${r.checkIn ?? '-'}'),
+                              StatusBadge.fromAttendanceStatus(ev.checkInStatus),
+                              Text('Pulang: ${r.checkOut ?? '-'}'),
+                              StatusBadge.fromAttendanceStatus(ev.checkOutStatus),
+                              if ((r.overtimeCheckIn ?? '').isNotEmpty)
+                                StatusBadge.fromAttendanceStatus(
+                                  'Lembur ${r.overtimeCheckIn}-${r.overtimeCheckOut ?? '...'}',
+                                ),
+                            ],
+                          ),
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+void showAttendanceDetailModal(
+  BuildContext context,
+  AttendanceRecord r,
+  dynamic policy,
+) {
+  Uint8List? decodeDataUrl(String? url) {
+    if (url == null || !url.contains(',')) return null;
+    try {
+      return base64Decode(url.split(',').last);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  final inBytes = decodeDataUrl(r.checkInPhoto);
+  final outBytes = decodeDataUrl(r.checkOutPhoto);
+
+  showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text('${r.name} • ${DateTimeUtils.formatDateId(r.date)}'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Jam Masuk: ${r.checkIn ?? '-'}'),
+            Text('Jam Pulang: ${r.checkOut ?? '-'}'),
+            if ((r.overtimeCheckIn ?? '').isNotEmpty)
+              Text('Lembur: ${r.overtimeCheckIn} s/d ${r.overtimeCheckOut ?? '-'}'),
+            if (r.note.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text('Catatan: ${r.note}'),
+            ],
+            if (r.checkInLocation != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Lokasi Masuk: ${r.checkInLocation!.locationName ?? '-'} '
+                '(${r.checkInLocation!.distance ?? 0} m)\n${r.checkInLocation!.address ?? ''}',
+                style: const TextStyle(fontSize: 12, color: AppConstants.textMuted),
+              ),
+            ],
+            if (inBytes != null) ...[
+              const SizedBox(height: 10),
+              const Text('Swafoto Masuk:', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.memory(inBytes, height: 150, fit: BoxFit.cover),
+              ),
+            ],
+            if (outBytes != null) ...[
+              const SizedBox(height: 10),
+              const Text('Swafoto Pulang:', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.memory(outBytes, height: 150, fit: BoxFit.cover),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: const Text('Tutup'),
+        ),
+      ],
+    ),
+  );
+}
+
+class _EmployeeRequestsTab extends StatefulWidget {
+  const _EmployeeRequestsTab({required this.vm});
+  final EmployeeViewModel vm;
+
+  @override
+  State<_EmployeeRequestsTab> createState() => _EmployeeRequestsTabState();
+}
+
+class _EmployeeRequestsTabState extends State<_EmployeeRequestsTab> {
+  @override
+  Widget build(BuildContext context) {
+    final vm = widget.vm;
+    return DefaultTabController(
+      length: 2,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  const Text(
+                    'Cuti & Izin Harian',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: AppConstants.navyPrimary,
+                    ),
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ElevatedButton.icon(
+                        onPressed: () => _openLeaveDialog(context),
+                        icon: const Icon(Icons.beach_access_outlined, size: 16),
+                        label: const Text('Ajukan Cuti'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => _openPermissionDialog(context),
+                        icon: const Icon(Icons.assignment_outlined, size: 16),
+                        label: const Text('Ajukan Izin'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const TabBar(
+            tabs: [
+              Tab(text: 'Pengajuan Cuti'),
+              Tab(text: 'Izin & Dispensasi'),
+            ],
+          ),
+          Expanded(
+            child: TabBarView(
+              children: [
+                vm.myLeaves.isEmpty
+                    ? const Center(child: Text('Belum ada pengajuan cuti.'))
+                    : ListView.separated(
+                        padding: const EdgeInsets.all(16),
+                        itemCount: vm.myLeaves.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (_, i) {
+                          final l = vm.myLeaves[i];
+                          return Card(
+                            child: ListTile(
+                              title: Text(
+                                '${l.leaveType} (${l.days.toStringAsFixed(0)} hari)',
+                                style: const TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                              subtitle: Text(
+                                '${DateTimeUtils.formatDateId(l.startDate)} s/d ${DateTimeUtils.formatDateId(l.endDate)}\n${l.reason}',
+                              ),
+                              trailing: StatusBadge.fromAttendanceStatus(l.status),
+                            ),
+                          );
+                        },
+                      ),
+                vm.myPermissions.isEmpty
+                    ? const Center(child: Text('Belum ada pengajuan izin harian.'))
+                    : ListView.separated(
+                        padding: const EdgeInsets.all(16),
+                        itemCount: vm.myPermissions.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (_, i) {
+                          final p = vm.myPermissions[i];
+                          return Card(
+                            child: ListTile(
+                              title: Text(
+                                p.permissionType,
+                                style: const TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                              subtitle: Text(
+                                '${DateTimeUtils.formatDateId(p.date)} • ${p.timeRange.isEmpty ? p.duration : p.timeRange}\n${p.reason}',
+                              ),
+                              trailing: StatusBadge.fromAttendanceStatus(p.status),
+                            ),
+                          );
+                        },
+                      ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openLeaveDialog(BuildContext context) async {
+    var leaveType = 'Cuti Tahunan';
+    var start = DateTimeUtils.nowWib();
+    var end = DateTimeUtils.nowWib();
+    final reasonCtrl = TextEditingController();
+    final emergencyCtrl = TextEditingController();
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('Ajukan Permohonan Cuti'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: leaveType,
+                  items: const [
+                    DropdownMenuItem(value: 'Cuti Tahunan', child: Text('Cuti Tahunan')),
+                    DropdownMenuItem(value: 'Cuti Sakit', child: Text('Cuti Sakit')),
+                    DropdownMenuItem(value: 'Cuti Alasan Penting', child: Text('Cuti Alasan Penting')),
+                  ],
+                  onChanged: (v) => setLocal(() => leaveType = v ?? leaveType),
+                  decoration: const InputDecoration(labelText: 'Jenis Cuti'),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: ctx,
+                            initialDate: start,
+                            firstDate: DateTime(2025),
+                            lastDate: DateTime(2030),
+                          );
+                          if (picked != null) setLocal(() => start = picked);
+                        },
+                        child: Text('Mulai: ${DateTimeUtils.toIsoDate(start)}'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: ctx,
+                            initialDate: end.isBefore(start) ? start : end,
+                            firstDate: start,
+                            lastDate: DateTime(2030),
+                          );
+                          if (picked != null) setLocal(() => end = picked);
+                        },
+                        child: Text('Selesai: ${DateTimeUtils.toIsoDate(end)}'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: emergencyCtrl,
+                  decoration: const InputDecoration(labelText: 'Kontak Darurat'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: reasonCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(labelText: 'Alasan Cuti'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Batal')),
+            ElevatedButton(
+              onPressed: () async {
+                if (reasonCtrl.text.trim().isEmpty) return;
+                Navigator.of(ctx).pop();
+                await widget.vm.submitLeave(
+                  leaveType: leaveType,
+                  startDate: start,
+                  endDate: end,
+                  reason: reasonCtrl.text,
+                  emergencyContact: emergencyCtrl.text,
+                );
+              },
+              child: const Text('Kirim Cuti'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openPermissionDialog(BuildContext context) async {
+    var permType = 'Izin Terlambat';
+    var date = DateTimeUtils.nowWib();
+    final durationCtrl = TextEditingController(text: '2 Jam');
+    final timeRangeCtrl = TextEditingController(text: '07:30 - 09:30');
+    final reasonCtrl = TextEditingController();
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('Ajukan Izin Harian / Dispensasi'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: permType,
+                  items: const [
+                    DropdownMenuItem(value: 'Izin Terlambat', child: Text('Izin Terlambat')),
+                    DropdownMenuItem(value: 'Izin Pulang Cepat', child: Text('Izin Pulang Cepat')),
+                    DropdownMenuItem(value: 'Izin Sakit', child: Text('Izin Sakit')),
+                    DropdownMenuItem(value: 'Dinas Luar Kantor', child: Text('Dinas Luar Kantor')),
+                  ],
+                  onChanged: (v) => setLocal(() => permType = v ?? permType),
+                  decoration: const InputDecoration(labelText: 'Jenis Izin'),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton(
+                  onPressed: () async {
+                    final picked = await showDatePicker(
+                      context: ctx,
+                      initialDate: date,
+                      firstDate: DateTime(2025),
+                      lastDate: DateTime(2030),
+                    );
+                    if (picked != null) setLocal(() => date = picked);
+                  },
+                  child: Text('Tanggal: ${DateTimeUtils.toIsoDate(date)}'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: durationCtrl,
+                  decoration: const InputDecoration(labelText: 'Durasi (contoh: 2 Jam / 1 Hari)'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: timeRangeCtrl,
+                  decoration: const InputDecoration(labelText: 'Rentang Jam'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: reasonCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(labelText: 'Alasan Izin'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Batal')),
+            ElevatedButton(
+              onPressed: () async {
+                if (reasonCtrl.text.trim().isEmpty) return;
+                Navigator.of(ctx).pop();
+                await widget.vm.submitPermission(
+                  permissionType: permType,
+                  date: date,
+                  duration: durationCtrl.text,
+                  timeRange: timeRangeCtrl.text,
+                  reason: reasonCtrl.text,
+                );
+              },
+              child: const Text('Kirim Izin'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EmployeeAnnouncementsTab extends StatelessWidget {
+  const _EmployeeAnnouncementsTab({required this.vm});
+  final EmployeeViewModel vm;
+
+  @override
+  Widget build(BuildContext context) {
+    final list = vm.activeAnnouncements;
+    if (list.isEmpty) {
+      return const Center(
+        child: Text('Belum ada pengumuman operasional aktif dari cabang.'),
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.all(16),
+      itemCount: list.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      itemBuilder: (_, i) {
+        final a = list[i];
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    StatusBadge.fromAttendanceStatus(a.category),
+                    const SizedBox(width: 8),
+                    if (a.letterNumber.isNotEmpty)
+                      Text(
+                        a.letterNumber,
+                        style: const TextStyle(fontSize: 12, color: AppConstants.textMuted),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  a.title,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppConstants.navyPrimary,
+                  ),
+                ),
+                if (a.content.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(a.content, style: const TextStyle(fontSize: 13)),
+                ],
+                const SizedBox(height: 8),
+                Text(
+                  'Oleh ${a.createdBy} • ${DateTimeUtils.formatDateId(a.eventDate ?? a.createdAt)}',
+                  style: const TextStyle(fontSize: 11, color: AppConstants.textMuted),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _EmployeeProfileTab extends StatefulWidget {
+  const _EmployeeProfileTab({required this.vm, required this.authVm});
+  final EmployeeViewModel vm;
+  final AuthViewModel authVm;
+
+  @override
+  State<_EmployeeProfileTab> createState() => _EmployeeProfileTabState();
+}
+
+class _EmployeeProfileTabState extends State<_EmployeeProfileTab> {
+  late TextEditingController _nameCtrl;
+  late TextEditingController _nipCtrl;
+  late TextEditingController _phoneCtrl;
+  late TextEditingController _domicileCtrl;
+  late TextEditingController _jobCtrl;
+  final _newPasswordCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    final u = widget.vm.user;
+    _nameCtrl = TextEditingController(text: u.fullName);
+    _nipCtrl = TextEditingController(text: u.nip ?? '');
+    _phoneCtrl = TextEditingController(text: u.phone);
+    _domicileCtrl = TextEditingController(text: u.domicile ?? '');
+    _jobCtrl = TextEditingController(text: u.specialization ?? '');
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _nipCtrl.dispose();
+    _phoneCtrl.dispose();
+    _domicileCtrl.dispose();
+    _jobCtrl.dispose();
+    _newPasswordCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final u = widget.vm.user;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 28,
+                  backgroundColor: AppConstants.goldPrimary,
+                  child: Text(
+                    u.initials,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: AppConstants.navyDeep,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        u.fullName,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: AppConstants.navyPrimary,
+                        ),
+                      ),
+                      Text(
+                        '${u.email} • NIP: ${u.nip ?? '-'}',
+                        style: const TextStyle(fontSize: 12, color: AppConstants.textMuted),
+                      ),
+                      Text(
+                        'Database: ${widget.vm.dbName.isEmpty ? AppConstants.dbName : widget.vm.dbName}',
+                        style: const TextStyle(fontSize: 11, color: AppConstants.infoFg),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Perbarui Data Profil (Sinkron ke MySQL)',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Nama Lengkap'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _nipCtrl,
+                  decoration: const InputDecoration(labelText: 'NIP'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _phoneCtrl,
+                  decoration: const InputDecoration(labelText: 'No. WhatsApp / HP'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _jobCtrl,
+                  decoration: const InputDecoration(labelText: 'Jabatan / Posisi'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _domicileCtrl,
+                  decoration: const InputDecoration(labelText: 'Domisili'),
+                ),
+                const SizedBox(height: 14),
+                ElevatedButton(
+                  onPressed: widget.vm.isBusy
+                      ? null
+                      : () async {
+                          final ok = await widget.vm.updateProfile(
+                            fullName: _nameCtrl.text,
+                            nip: _nipCtrl.text,
+                            phone: _phoneCtrl.text,
+                            domicile: _domicileCtrl.text,
+                            specialization: _jobCtrl.text,
+                          );
+                          if (ok) widget.authVm.syncCurrentUser(widget.vm.user);
+                        },
+                  child: const Text('Simpan Perubahan Profil'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Ubah Kata Sandi',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _newPasswordCtrl,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Kata Sandi Baru (min. 6 karakter)',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: widget.vm.isBusy
+                      ? null
+                      : () async {
+                          if (_newPasswordCtrl.text.length < 6) return;
+                          final ok = await widget.vm.changePassword(_newPasswordCtrl.text);
+                          if (ok) {
+                            _newPasswordCtrl.clear();
+                            widget.authVm.syncCurrentUser(widget.vm.user);
+                          }
+                        },
+                  child: const Text('Perbarui Kata Sandi'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(backgroundColor: AppConstants.dangerFg),
+          onPressed: widget.authVm.logout,
+          icon: const Icon(Icons.logout_rounded),
+          label: const Text('Keluar dari Akun'),
+        ),
+      ],
+    );
+  }
+}

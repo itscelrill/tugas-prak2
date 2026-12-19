@@ -1,0 +1,206 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sinergo_absensi/core/security/password_hasher.dart';
+import 'package:sinergo_absensi/core/theme/app_theme.dart';
+import 'package:sinergo_absensi/core/utils/date_time_utils.dart';
+import 'package:sinergo_absensi/core/utils/uuid_helper.dart';
+import 'package:sinergo_absensi/data/models/sync_bundle.dart';
+import 'package:sinergo_absensi/data/models/user_account.dart';
+import 'package:sinergo_absensi/data/repositories/attendance_repository.dart';
+import 'package:sinergo_absensi/data/services/api_service.dart';
+import 'package:sinergo_absensi/data/services/camera_service.dart';
+import 'package:sinergo_absensi/data/services/local_storage_service.dart';
+import 'package:sinergo_absensi/data/services/location_service.dart';
+import 'package:sinergo_absensi/ui/features/admin/view_models/admin_view_model.dart';
+import 'package:sinergo_absensi/ui/features/admin/views/admin_shell.dart';
+import 'package:sinergo_absensi/ui/features/auth/view_models/auth_view_model.dart';
+import 'package:sinergo_absensi/ui/features/auth/views/login_screen.dart';
+import 'package:sinergo_absensi/ui/features/employee/view_models/employee_view_model.dart';
+import 'package:sinergo_absensi/ui/features/employee/views/employee_shell.dart';
+
+void main() {
+  test('PasswordHasher matches WebCrypto/Node PBKDF2-SHA256 210k iterations vector', () async {
+    const saltB64 = 'MDEyMzQ1Njc4OWFiY2RlZg==';
+    const hashB64 = 'XmQzWQqO6j3HHdDYc7PEe5VamxTZF3BMa77NtEbMRYY=';
+
+    final valid = await PasswordHasher.verifyPassword(
+      password: 'mantap123',
+      saltBase64: saltB64,
+      expectedHashBase64: hashB64,
+    );
+    expect(valid, isTrue);
+
+    final invalid = await PasswordHasher.verifyPassword(
+      password: 'salah',
+      saltBase64: saltB64,
+      expectedHashBase64: hashB64,
+    );
+    expect(invalid, isFalse);
+
+    final pair = await PasswordHasher.hashNewPassword('rahasia123');
+    final verifiedNew = await PasswordHasher.verifyPassword(
+      password: 'rahasia123',
+      saltBase64: pair.saltBase64,
+      expectedHashBase64: pair.hashBase64,
+    );
+    expect(verifiedNew, isTrue);
+  });
+
+  test('DateTimeUtils evaluates check-in/out rules accurately for dot & colon formats', () {
+    final onTime = DateTimeUtils.evaluateAttendance(
+      checkIn: '07.45',
+      checkOut: '17.05',
+      policyCheckIn: '07:30',
+      lateToleranceMinutes: 15,
+      policyCheckOut: '17:00',
+    );
+    expect(onTime.checkInStatus, 'Tepat Waktu');
+    expect(onTime.lateMinutes, 0);
+    expect(onTime.checkOutStatus, 'Normal');
+    expect(onTime.workDurationMinutes, 560);
+
+    final lateAndEarly = DateTimeUtils.evaluateAttendance(
+      checkIn: '07.55',
+      checkOut: '16.30',
+      policyCheckIn: '07:30',
+      lateToleranceMinutes: 15,
+      policyCheckOut: '17:00',
+    );
+    expect(lateAndEarly.checkInStatus, 'Terlambat');
+    expect(lateAndEarly.lateMinutes, 25);
+    expect(lateAndEarly.checkOutStatus, 'Pulang Cepat');
+    expect(lateAndEarly.earlyLeaveMinutes, 30);
+    expect(lateAndEarly.workDurationMinutes, 515);
+  });
+
+  test('SyncBundle parses SinerGo api.php fetch_all JSON shape', () {
+    final bundle = SyncBundle.fromJson({
+      'success': true,
+      'accounts': [
+        {
+          'id': '842b1e4f-a798-4c3f-b728-b85cbb844025',
+          'username': 'mahmudi',
+          'full_name': 'Mahmudi',
+          'nip': '198005122005011003',
+          'email': 'juaranyacibinong@gmail.com',
+          'phone': '082195842323',
+          'role': 'kepala_cabang',
+          'specialization': 'Kantor Cabang Pembantu',
+          'password_salt': 'abc',
+          'password_hash': 'def',
+        },
+      ],
+      'attendance': [
+        {
+          'id': 'att-1',
+          'userId': '842b1e4f-a798-4c3f-b728-b85cbb844025',
+          'name': 'Mahmudi',
+          'date': '2026-12-18',
+          'checkIn': '07.15',
+          'checkOut': '17.02',
+          'note': '',
+        },
+      ],
+      'leaves': [],
+      'permissions': [],
+      'announcements': [],
+      'branchPolicy': {
+        'checkinTime': '07:30',
+        'lateTolerance': 15,
+        'checkoutTime': '17:00',
+        'geofenceRadius': 1000,
+      },
+    });
+
+    expect(bundle.accounts.length, 1);
+    expect(bundle.accounts.first.isAdminOrSupervisor, isTrue);
+    expect(bundle.attendance.first.checkIn, '07.15');
+    expect(bundle.branchPolicy.geofenceRadius, 1000);
+    expect(UuidHelper.v4().length, 36);
+  });
+
+  testWidgets('LoginScreen renders SinerGo branding and toggles registration mode without overflow', (tester) async {
+    final repo = AttendanceRepository(
+      apiService: ApiService(),
+      storageService: LocalStorageService(),
+    );
+    final authVm = AuthViewModel(repository: repo);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: LoginScreen(viewModel: authVm),
+      ),
+    );
+
+    expect(find.text('Masuk ke SinerGo'), findsOneWidget);
+    expect(find.text('Masuk Sekarang'), findsOneWidget);
+
+    final registerBtn = find.text('Pegawai baru? Daftar akun');
+    await tester.ensureVisible(registerBtn);
+    await tester.pump();
+    await tester.tap(registerBtn);
+    await tester.pump();
+
+    expect(find.text('Daftar Akun Pegawai Baru'), findsOneWidget);
+    expect(find.text('Daftar & Masuk'), findsOneWidget);
+  });
+
+  testWidgets('EmployeeShell and AdminShell render cleanly on mobile width', (tester) async {
+    tester.view.physicalSize = const Size(420, 840);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final repo = AttendanceRepository(
+      apiService: ApiService(),
+      storageService: LocalStorageService(),
+    );
+    final authVm = AuthViewModel(repository: repo);
+    const empUser = UserAccount(
+      id: '59c118f7-8319-438f-8938-00beeee87313',
+      username: 'calvin_emerson2005',
+      fullName: 'Calvin Emerson Leonardi',
+      nip: '198503152010121002',
+      email: 'calvin.emerson2005@gmail.com',
+      phone: '081113802896',
+      role: 'karyawan',
+      specialization: 'Magang',
+    );
+    final empVm = EmployeeViewModel(
+      repository: repo,
+      locationService: LocationService(),
+      cameraService: CameraService(),
+      currentUser: empUser,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: EmployeeShell(viewModel: empVm, authViewModel: authVm),
+      ),
+    );
+    expect(find.text('Halo, Calvin Emerson Leonardi'), findsOneWidget);
+    expect(find.text('Absen Masuk'), findsOneWidget);
+
+    const adminUser = UserAccount(
+      id: '842b1e4f-a798-4c3f-b728-b85cbb844025',
+      username: 'mahmudi',
+      fullName: 'Mahmudi',
+      nip: '198005122005011003',
+      email: 'juaranyacibinong@gmail.com',
+      phone: '082195842323',
+      role: 'kepala_cabang',
+      specialization: 'Kantor Cabang Pembantu',
+    );
+    final adminVm = AdminViewModel(repository: repo, currentUser: adminUser);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: AdminShell(viewModel: adminVm, authViewModel: authVm),
+      ),
+    );
+    expect(find.text('Portal Kepala Cabang & Admin'), findsOneWidget);
+    expect(find.text('Total Pegawai'), findsOneWidget);
+  });
+}
