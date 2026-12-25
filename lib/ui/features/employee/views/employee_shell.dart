@@ -419,68 +419,92 @@ class _EmployeeHomeTabState extends State<_EmployeeHomeTab> {
                         backgroundColor: AppConstants.goldBright,
                         foregroundColor: AppConstants.navyDeep,
                       ),
-                      onPressed: (vm.isBusy || (today?.checkIn ?? '').isNotEmpty)
+                      onPressed: (vm.isBusy || !vm.canCheckIn)
                           ? null
                           : () => _submitAction('check-in'),
                       icon: const Icon(Icons.login_rounded),
                       label: Text(
-                        (today?.checkIn ?? '').isNotEmpty
+                        vm.hasCheckedIn
                             ? 'Sudah Masuk (${today!.checkIn})'
                             : 'Absen Masuk',
                       ),
                     ),
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: AppConstants.navyPrimary,
-                      ),
-                      onPressed: (vm.isBusy ||
-                              (today?.checkIn ?? '').isEmpty ||
-                              (today?.checkOut ?? '').isNotEmpty)
-                          ? null
-                          : () => _submitAction('check-out'),
-                      icon: const Icon(Icons.logout_rounded),
-                      label: Text(
-                        (today?.checkOut ?? '').isNotEmpty
-                            ? 'Sudah Pulang (${today!.checkOut})'
-                            : 'Absen Pulang',
-                      ),
-                    ),
-                    if ((today?.checkOut ?? '').isNotEmpty) ...[
+                    if (vm.hasCheckedIn) ...[
                       OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppConstants.goldBright,
-                          side: const BorderSide(color: AppConstants.goldBright),
+                          disabledForegroundColor: Colors.white38,
+                          side: BorderSide(
+                            color: vm.canStartOvertime
+                                ? AppConstants.goldBright
+                                : Colors.white24,
+                          ),
                         ),
-                        onPressed: (vm.isBusy || (today?.overtimeCheckIn ?? '').isNotEmpty)
+                        onPressed: (vm.isBusy || !vm.canStartOvertime)
                             ? null
                             : () => _submitAction('overtime-in'),
                         icon: const Icon(Icons.more_time_rounded),
                         label: Text(
-                          (today?.overtimeCheckIn ?? '').isNotEmpty
+                          vm.hasStartedOvertime
                               ? 'Lembur Masuk (${today!.overtimeCheckIn})'
-                              : 'Mulai Lembur',
+                              : (vm.hasCheckedOut
+                                  ? 'Lembur Terkunci (Sudah Pulang)'
+                                  : 'Mulai Lembur'),
                         ),
                       ),
-                      if ((today?.overtimeCheckIn ?? '').isNotEmpty)
+                      if (vm.hasStartedOvertime)
                         OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
                             foregroundColor: Colors.white,
-                            side: const BorderSide(color: Colors.white70),
+                            disabledForegroundColor: Colors.white38,
+                            side: BorderSide(
+                              color: vm.canFinishOvertime
+                                  ? Colors.white70
+                                  : Colors.white24,
+                            ),
                           ),
-                          onPressed: (vm.isBusy || (today?.overtimeCheckOut ?? '').isNotEmpty)
+                          onPressed: (vm.isBusy || !vm.canFinishOvertime)
                               ? null
                               : () => _submitAction('overtime-out'),
                           icon: const Icon(Icons.check_circle_outline_rounded),
                           label: Text(
-                            (today?.overtimeCheckOut ?? '').isNotEmpty
+                            vm.hasFinishedOvertime
                                 ? 'Selesai Lembur (${today!.overtimeCheckOut})'
                                 : 'Selesai Lembur',
                           ),
                         ),
                     ],
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: AppConstants.navyPrimary,
+                        disabledBackgroundColor: Colors.white.withValues(alpha: 0.25),
+                        disabledForegroundColor: Colors.white60,
+                      ),
+                      onPressed: (vm.isBusy || !vm.canCheckOut)
+                          ? null
+                          : () => _submitAction('check-out'),
+                      icon: const Icon(Icons.logout_rounded),
+                      label: Text(
+                        vm.hasCheckedOut
+                            ? 'Sudah Pulang (${today!.checkOut})'
+                            : (vm.isOvertimeActive
+                                ? 'Absen Pulang (Selesaikan Lembur Dulu)'
+                                : 'Absen Pulang'),
+                      ),
+                    ),
                   ],
                 ),
+                if (vm.hasCheckedIn) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    _workflowHint(vm, today),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Colors.white.withValues(alpha: 0.82),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -566,6 +590,22 @@ class _EmployeeHomeTabState extends State<_EmployeeHomeTab> {
         ],
       ),
     );
+  }
+
+  String _workflowHint(EmployeeViewModel vm, AttendanceRecord? today) {
+    if (vm.isOvertimeActive) {
+      return 'Sesi lembur aktif sejak ${today?.overtimeCheckIn ?? '-'} WIB. Tekan Selesai Lembur terlebih dahulu agar tombol Absen Pulang terbuka.';
+    }
+    if (vm.hasFinishedOvertime && !vm.hasCheckedOut) {
+      return 'Lembur selesai pukul ${today?.overtimeCheckOut ?? '-'} WIB. Silakan tekan Absen Pulang untuk menyelesaikan absensi hari ini.';
+    }
+    if (vm.hasCheckedOut && !vm.hasStartedOvertime) {
+      return 'Anda sudah langsung Absen Pulang pukul ${today?.checkOut ?? '-'} WIB. Tombol lembur tidak dapat ditekan lagi.';
+    }
+    if (vm.hasCheckedOut && vm.hasFinishedOvertime) {
+      return 'Absensi hari ini dan lembur telah selesai lengkap.';
+    }
+    return 'Jika lembur: tekan Mulai Lembur lalu Selesai Lembur sebelum Absen Pulang. Jika tidak lembur: langsung tekan Absen Pulang.';
   }
 
   String _actionLabel(String action) {

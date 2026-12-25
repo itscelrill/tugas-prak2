@@ -69,6 +69,31 @@ class EmployeeViewModel extends ChangeNotifier {
     return null;
   }
 
+  bool get hasCheckedIn => (todayRecord?.checkIn ?? '').trim().isNotEmpty;
+  bool get hasCheckedOut => (todayRecord?.checkOut ?? '').trim().isNotEmpty;
+  bool get hasStartedOvertime =>
+      (todayRecord?.overtimeCheckIn ?? '').trim().isNotEmpty;
+  bool get hasFinishedOvertime =>
+      (todayRecord?.overtimeCheckOut ?? '').trim().isNotEmpty;
+  bool get isOvertimeActive => hasStartedOvertime && !hasFinishedOvertime;
+
+  /// Bisa Absen Masuk jika belum check-in hari ini.
+  bool get canCheckIn => !hasCheckedIn;
+
+  /// Bisa Mulai Lembur langsung setelah Absen Masuk (tidak perlu Absen Pulang dulu),
+  /// namun tidak bisa lembur jika sudah langsung Absen Pulang.
+  bool get canStartOvertime =>
+      hasCheckedIn && !hasCheckedOut && !hasStartedOvertime;
+
+  /// Bisa Selesai Lembur jika sedang dalam sesi lembur dan belum Absen Pulang.
+  bool get canFinishOvertime =>
+      hasCheckedIn && !hasCheckedOut && isOvertimeActive;
+
+  /// Jika tidak lembur -> bisa langsung Absen Pulang.
+  /// Jika mulai lembur -> harus Selesai Lembur dulu baru bisa Absen Pulang.
+  bool get canCheckOut =>
+      hasCheckedIn && !hasCheckedOut && !isOvertimeActive;
+
   List<LeaveRequest> get myLeaves {
     final rows = _repo.bundle.leaves
         .where((l) =>
@@ -180,11 +205,18 @@ class EmployeeViewModel extends ChangeNotifier {
         );
         successText = 'Absen Masuk (Mode Kamera) berhasil dicatat pukul $dotTime WIB ke MySQL.';
       } else if (actionType == 'check-out') {
-        if (existing == null || (existing.checkIn ?? '').isEmpty) {
+        if (existing == null || (existing.checkIn ?? '').trim().isEmpty) {
           throw Exception('Anda belum melakukan Absen Masuk hari ini.');
         }
-        if ((existing.checkOut ?? '').isNotEmpty) {
+        if ((existing.checkOut ?? '').trim().isNotEmpty) {
           throw Exception('Anda sudah melakukan Absen Pulang hari ini pukul ${existing.checkOut} WIB.');
+        }
+        final otIn = (existing.overtimeCheckIn ?? '').trim();
+        final otOut = (existing.overtimeCheckOut ?? '').trim();
+        if (otIn.isNotEmpty && otOut.isEmpty) {
+          throw Exception(
+            'Anda sedang dalam sesi lembur (mulai $otIn WIB). Tekan Selesai Lembur terlebih dahulu sebelum Absen Pulang.',
+          );
         }
         nextRecord = existing.copyWith(
           checkOut: dotTime,
@@ -194,10 +226,15 @@ class EmployeeViewModel extends ChangeNotifier {
         );
         successText = 'Absen Pulang (Mode Kamera) berhasil dicatat pukul $dotTime WIB ke MySQL.';
       } else if (actionType == 'overtime-in') {
-        if (existing == null || (existing.checkOut ?? '').isEmpty) {
-          throw Exception('Selesaikan Absen Pulang terlebih dahulu sebelum memulai lembur.');
+        if (existing == null || (existing.checkIn ?? '').trim().isEmpty) {
+          throw Exception('Anda harus Absen Masuk terlebih dahulu sebelum Mulai Lembur.');
         }
-        if ((existing.overtimeCheckIn ?? '').isNotEmpty) {
+        if ((existing.checkOut ?? '').trim().isNotEmpty) {
+          throw Exception(
+            'Tidak dapat menekan lembur karena Anda sudah melakukan Absen Pulang pukul ${existing.checkOut} WIB.',
+          );
+        }
+        if ((existing.overtimeCheckIn ?? '').trim().isNotEmpty) {
           throw Exception('Lembur masuk sudah tercatat pukul ${existing.overtimeCheckIn} WIB.');
         }
         nextRecord = existing.copyWith(
@@ -206,12 +243,15 @@ class EmployeeViewModel extends ChangeNotifier {
           overtimeCheckInLocation: locRes.location,
           note: note.trim().isNotEmpty ? note.trim() : existing.note,
         );
-        successText = 'Mulai Lembur (Mode Kamera) dicatat pukul $dotTime WIB.';
+        successText = 'Mulai Lembur (Mode Kamera) dicatat pukul $dotTime WIB. Selesaikan lembur terlebih dahulu sebelum Absen Pulang.';
       } else if (actionType == 'overtime-out') {
-        if (existing == null || (existing.overtimeCheckIn ?? '').isEmpty) {
+        if (existing == null || (existing.overtimeCheckIn ?? '').trim().isEmpty) {
           throw Exception('Belum ada catatan Mulai Lembur hari ini.');
         }
-        if ((existing.overtimeCheckOut ?? '').isNotEmpty) {
+        if ((existing.checkOut ?? '').trim().isNotEmpty) {
+          throw Exception('Anda sudah melakukan Absen Pulang hari ini pukul ${existing.checkOut} WIB.');
+        }
+        if ((existing.overtimeCheckOut ?? '').trim().isNotEmpty) {
           throw Exception('Selesai Lembur sudah tercatat pukul ${existing.overtimeCheckOut} WIB.');
         }
         nextRecord = existing.copyWith(
@@ -220,7 +260,7 @@ class EmployeeViewModel extends ChangeNotifier {
           overtimeCheckOutLocation: locRes.location,
           note: note.trim().isNotEmpty ? note.trim() : existing.note,
         );
-        successText = 'Selesai Lembur (Mode Kamera) dicatat pukul $dotTime WIB.';
+        successText = 'Selesai Lembur (Mode Kamera) dicatat pukul $dotTime WIB. Sekarang Anda dapat melakukan Absen Pulang.';
       } else {
         throw Exception('Aksi presensi tidak dikenali.');
       }

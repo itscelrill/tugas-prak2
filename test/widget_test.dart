@@ -4,6 +4,8 @@ import 'package:sinergo_absensi/core/security/password_hasher.dart';
 import 'package:sinergo_absensi/core/theme/app_theme.dart';
 import 'package:sinergo_absensi/core/utils/date_time_utils.dart';
 import 'package:sinergo_absensi/core/utils/uuid_helper.dart';
+import 'package:sinergo_absensi/data/models/attendance_record.dart';
+import 'package:sinergo_absensi/data/models/branch_policy.dart';
 import 'package:sinergo_absensi/data/models/sync_bundle.dart';
 import 'package:sinergo_absensi/data/models/user_account.dart';
 import 'package:sinergo_absensi/data/repositories/attendance_repository.dart';
@@ -18,7 +20,50 @@ import 'package:sinergo_absensi/ui/features/auth/views/login_screen.dart';
 import 'package:sinergo_absensi/ui/features/employee/view_models/employee_view_model.dart';
 import 'package:sinergo_absensi/ui/features/employee/views/employee_shell.dart';
 
+class _StubRepo extends AttendanceRepository {
+  _StubRepo({List<AttendanceRecord> initialAttendance = const []})
+      : _stubBundle = SyncBundle(
+          accounts: const [],
+          attendance: initialAttendance,
+          leaves: const [],
+          permissions: const [],
+          announcements: const [],
+          branchPolicy: const BranchPolicy(),
+        ),
+        super(
+          apiService: ApiService(),
+          storageService: LocalStorageService(),
+        );
+
+  SyncBundle _stubBundle;
+
+  void setAttendance(List<AttendanceRecord> rows) {
+    _stubBundle = SyncBundle(
+      accounts: _stubBundle.accounts,
+      attendance: rows,
+      leaves: _stubBundle.leaves,
+      permissions: _stubBundle.permissions,
+      announcements: _stubBundle.announcements,
+      branchPolicy: _stubBundle.branchPolicy,
+    );
+  }
+
+  @override
+  SyncBundle get bundle => _stubBundle;
+}
+
 void main() {
+  const empUser = UserAccount(
+    id: '59c118f7-8319-438f-8938-00beeee87313',
+    username: 'calvin_emerson2005',
+    fullName: 'Calvin Emerson Leonardi',
+    nip: '198503152010121002',
+    email: 'calvin.emerson2005@gmail.com',
+    phone: '081113802896',
+    role: 'karyawan',
+    specialization: 'Magang',
+  );
+
   test('PasswordHasher matches WebCrypto/Node PBKDF2-SHA256 210k iterations vector', () async {
     const saltB64 = 'MDEyMzQ1Njc4OWFiY2RlZg==';
     const hashB64 = 'XmQzWQqO6j3HHdDYc7PEe5VamxTZF3BMa77NtEbMRYY=';
@@ -119,6 +164,95 @@ void main() {
     expect(UuidHelper.v4().length, 36);
   });
 
+  test('Overtime & check-out state machine enforces user workflow rules', () async {
+    final today = DateTimeUtils.toIsoDate(DateTimeUtils.nowWib());
+    final repo = _StubRepo();
+    final vm = EmployeeViewModel(
+      repository: repo,
+      locationService: LocationService(),
+      cameraService: CameraService(),
+      currentUser: empUser,
+    );
+
+    // 1. Belum Absen Masuk
+    expect(vm.canCheckIn, isTrue);
+    expect(vm.canStartOvertime, isFalse);
+    expect(vm.canFinishOvertime, isFalse);
+    expect(vm.canCheckOut, isFalse);
+
+    // 2. Sudah Absen Masuk -> boleh Mulai Lembur ATAU langsung Absen Pulang (tanpa pulang dulu)
+    repo.setAttendance([
+      AttendanceRecord(
+        id: 'att-today',
+        userId: empUser.id,
+        name: empUser.fullName,
+        date: today,
+        checkIn: '07.30',
+      ),
+    ]);
+    expect(vm.canCheckIn, isFalse);
+    expect(vm.canStartOvertime, isTrue);
+    expect(vm.canFinishOvertime, isFalse);
+    expect(vm.canCheckOut, isTrue);
+
+    // 3. Sudah Mulai Lembur -> tidak bisa Absen Pulang sebelum Selesai Lembur
+    repo.setAttendance([
+      AttendanceRecord(
+        id: 'att-today',
+        userId: empUser.id,
+        name: empUser.fullName,
+        date: today,
+        checkIn: '07.30',
+        overtimeCheckIn: '17.05',
+      ),
+    ]);
+    expect(vm.isOvertimeActive, isTrue);
+    expect(vm.canStartOvertime, isFalse);
+    expect(vm.canFinishOvertime, isTrue);
+    expect(vm.canCheckOut, isFalse);
+
+    vm.setCapturedPhoto('data:image/jpeg;base64,dGVzdA==');
+    await vm.recordAttendance(actionType: 'check-out', note: '');
+    expect(vm.statusIsError, isTrue);
+    expect(vm.statusMessage, contains('Selesai Lembur terlebih dahulu'));
+
+    // 4. Sudah Selesai Lembur -> sekarang baru bisa Absen Pulang
+    repo.setAttendance([
+      AttendanceRecord(
+        id: 'att-today',
+        userId: empUser.id,
+        name: empUser.fullName,
+        date: today,
+        checkIn: '07.30',
+        overtimeCheckIn: '17.05',
+        overtimeCheckOut: '19.00',
+      ),
+    ]);
+    expect(vm.isOvertimeActive, isFalse);
+    expect(vm.canFinishOvertime, isFalse);
+    expect(vm.canCheckOut, isTrue);
+
+    // 5. Tidak lembur & langsung Absen Pulang -> tidak bisa menekan lembur lagi
+    repo.setAttendance([
+      AttendanceRecord(
+        id: 'att-today',
+        userId: empUser.id,
+        name: empUser.fullName,
+        date: today,
+        checkIn: '07.30',
+        checkOut: '17.02',
+      ),
+    ]);
+    expect(vm.canStartOvertime, isFalse);
+    expect(vm.canFinishOvertime, isFalse);
+    expect(vm.canCheckOut, isFalse);
+
+    vm.setCapturedPhoto('data:image/jpeg;base64,dGVzdA==');
+    await vm.recordAttendance(actionType: 'overtime-in', note: '');
+    expect(vm.statusIsError, isTrue);
+    expect(vm.statusMessage, contains('sudah melakukan Absen Pulang'));
+  });
+
   testWidgets('LoginScreen renders SinerGo branding and toggles registration mode without overflow', (tester) async {
     final repo = AttendanceRepository(
       apiService: ApiService(),
@@ -156,16 +290,6 @@ void main() {
       storageService: LocalStorageService(),
     );
     final authVm = AuthViewModel(repository: repo);
-    const empUser = UserAccount(
-      id: '59c118f7-8319-438f-8938-00beeee87313',
-      username: 'calvin_emerson2005',
-      fullName: 'Calvin Emerson Leonardi',
-      nip: '198503152010121002',
-      email: 'calvin.emerson2005@gmail.com',
-      phone: '081113802896',
-      role: 'karyawan',
-      specialization: 'Magang',
-    );
     final empVm = EmployeeViewModel(
       repository: repo,
       locationService: LocationService(),
