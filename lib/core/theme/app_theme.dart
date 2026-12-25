@@ -30,13 +30,27 @@ class AppTheme {
       ),
       cardTheme: CardThemeData(
         color: AppConstants.surfaceWhite,
-        elevation: 2,
-        shadowColor: AppConstants.navyPrimary.withValues(alpha: 0.08),
+        elevation: 2.5,
+        shadowColor: AppConstants.navyPrimary.withValues(alpha: 0.09),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
           side: const BorderSide(color: AppConstants.borderSlate),
         ),
         margin: EdgeInsets.zero,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+        ),
+      ),
+      tabBarTheme: const TabBarThemeData(
+        labelColor: AppConstants.navyBlue,
+        unselectedLabelColor: AppConstants.textMuted,
+        indicatorColor: AppConstants.navyBlue,
+        labelStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+        unselectedLabelStyle: TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -81,10 +95,29 @@ class AppTheme {
           textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
         ),
       ),
+      navigationRailTheme: NavigationRailThemeData(
+        backgroundColor: Colors.white,
+        indicatorColor: AppConstants.navyBlue.withValues(alpha: 0.14),
+        selectedIconTheme: const IconThemeData(color: AppConstants.navyBlue),
+        selectedLabelTextStyle: const TextStyle(
+          color: AppConstants.navyBlue,
+          fontWeight: FontWeight.w700,
+          fontSize: 12,
+        ),
+        unselectedIconTheme: const IconThemeData(color: AppConstants.textMuted),
+        unselectedLabelTextStyle: const TextStyle(
+          color: AppConstants.textMuted,
+          fontWeight: FontWeight.w500,
+          fontSize: 11.5,
+        ),
+      ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: Colors.white,
-        elevation: 6,
+        elevation: 8,
         indicatorColor: AppConstants.navyBlue.withValues(alpha: 0.14),
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
             return const TextStyle(

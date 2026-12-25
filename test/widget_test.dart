@@ -432,6 +432,13 @@ void main() {
     expect(find.text('Lembur Terkunci (Sudah Pulang)'), findsOneWidget);
     expect(find.text('Sudah Pulang (22.34)'), findsOneWidget);
 
+    // Uji loading page berputar muncul setiap berpindah halaman/tab
+    await tester.tap(find.text('Riwayat'));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('Membuka Riwayat...'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 260));
+    expect(find.text('Riwayat Kehadiran (1 catatan)'), findsOneWidget);
+
     const adminUser = UserAccount(
       id: '842b1e4f-a798-4c3f-b728-b85cbb844025',
       username: 'mahmudi',

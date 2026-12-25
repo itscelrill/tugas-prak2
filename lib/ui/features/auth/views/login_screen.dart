@@ -131,14 +131,29 @@ class _LoginScreenState extends State<LoginScreen> {
                 children: [
                   const BrandLogosRow(height: 30, darkBackground: true),
                   const SizedBox(height: 28),
-                  const Text(
-                    'SinerGo Digital Presensi',
-                    style: TextStyle(
-                      color: AppConstants.goldBright,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.7,
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AnimatedPulseDot(
+                        color: vm.isDbConnected
+                            ? const Color(0xFF22C55E)
+                            : AppConstants.goldBright,
+                      ),
+                      const SizedBox(width: 8),
+                      const Flexible(
+                        child: Text(
+                          'SinerGo Digital Presensi',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: AppConstants.goldBright,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.7,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 8),
                   const Text(
@@ -166,11 +181,22 @@ class _LoginScreenState extends State<LoginScreen> {
                 spacing: 10,
                 runSpacing: 10,
                 children: [
-                  _HeroMetric(title: '${vm.totalAccounts} Akun', subtitle: 'Data dari users'),
-                  _HeroMetric(title: '${vm.totalAttendance} Log', subtitle: 'Data dari attendance'),
+                  _HeroMetric(
+                    title: '${vm.totalAccounts} Akun',
+                    subtitle: 'Data dari users',
+                    animateNumber: vm.totalAccounts,
+                    suffix: ' Akun',
+                  ),
+                  _HeroMetric(
+                    title: '${vm.totalAttendance} Log',
+                    subtitle: 'Data dari attendance',
+                    animateNumber: vm.totalAttendance,
+                    suffix: ' Log',
+                  ),
                   _HeroMetric(
                     title: vm.isDbConnected ? 'Online' : 'Offline',
                     subtitle: AppConstants.dbName,
+                    showPulse: vm.isDbConnected,
                   ),
                 ],
               ),
@@ -432,18 +458,29 @@ class _LoginScreenState extends State<LoginScreen> {
             child: isWide
                 ? Row(
                     children: [
-                      Expanded(flex: 5, child: brandPanel),
+                      Expanded(
+                        flex: 5,
+                        child: AnimatedEntrance(child: brandPanel),
+                      ),
                       Expanded(
                         flex: 6,
-                        child: SingleChildScrollView(child: formCard),
+                        child: SingleChildScrollView(
+                          child: AnimatedEntrance(
+                            delay: const Duration(milliseconds: 90),
+                            child: formCard,
+                          ),
+                        ),
                       ),
                     ],
                   )
                 : SingleChildScrollView(
                     child: Column(
                       children: [
-                        brandPanel,
-                        formCard,
+                        AnimatedEntrance(child: brandPanel),
+                        AnimatedEntrance(
+                          delay: const Duration(milliseconds: 90),
+                          child: formCard,
+                        ),
                       ],
                     ),
                   ),
@@ -476,8 +513,17 @@ class _LoginScreenState extends State<LoginScreen> {
 class _HeroMetric extends StatelessWidget {
   final String title;
   final String subtitle;
+  final int? animateNumber;
+  final String suffix;
+  final bool showPulse;
 
-  const _HeroMetric({required this.title, required this.subtitle});
+  const _HeroMetric({
+    required this.title,
+    required this.subtitle,
+    this.animateNumber,
+    this.suffix = '',
+    this.showPulse = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -485,19 +531,50 @@ class _HeroMetric extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.12),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: const TextStyle(
-              color: AppConstants.goldBright,
-              fontWeight: FontWeight.w800,
-              fontSize: 15,
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (showPulse) ...[
+                const AnimatedPulseDot(size: 7),
+                const SizedBox(width: 6),
+              ],
+              if (animateNumber != null)
+                TweenAnimationBuilder<int>(
+                  tween: IntTween(begin: 0, end: animateNumber!),
+                  duration: const Duration(milliseconds: 520),
+                  curve: Curves.easeOutCubic,
+                  builder: (_, val, _) => Text(
+                    '$val$suffix',
+                    style: const TextStyle(
+                      color: AppConstants.goldBright,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                    ),
+                  ),
+                )
+              else
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: AppConstants.goldBright,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                  ),
+                ),
+            ],
           ),
           Text(
             subtitle,

@@ -140,14 +140,16 @@ class _EmployeeShellState extends State<EmployeeShell> {
                     Expanded(
                       child: Stack(
                         children: [
-                          AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 260),
-                            switchInCurve: Curves.easeOutCubic,
-                            switchOutCurve: Curves.easeInCubic,
-                            child: KeyedSubtree(
-                              key: ValueKey<int>(_selectedIndex),
-                              child: pages[_selectedIndex],
-                            ),
+                          PageSwitchLoadingHost(
+                            currentIndex: _selectedIndex,
+                            pageTitles: const [
+                              'Presensi',
+                              'Riwayat',
+                              'Cuti & Izin',
+                              'Pengumuman',
+                              'Profil',
+                            ],
+                            child: pages[_selectedIndex],
                           ),
                           if (vm.isBusy)
                             Positioned.fill(
@@ -290,13 +292,27 @@ class _EmployeeHomeTabState extends State<_EmployeeHomeTab> {
                           color: Colors.white.withValues(alpha: 0.14),
                           borderRadius: BorderRadius.circular(999),
                         ),
-                        child: const Text(
-                          'KCP Cibinong • Waktu Indonesia Barat',
-                          style: TextStyle(
-                            color: AppConstants.goldBright,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                          ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AnimatedPulseDot(
+                              color: AppConstants.goldBright,
+                              size: 7,
+                            ),
+                            SizedBox(width: 7),
+                            Flexible(
+                              child: Text(
+                                'KCP Cibinong • Waktu Indonesia Barat',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: AppConstants.goldBright,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       Text(
@@ -520,81 +536,87 @@ class _EmployeeHomeTabState extends State<_EmployeeHomeTab> {
           const SizedBox(height: 16),
 
           // Status Hari Ini
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Status Presensi Hari Ini',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: AppConstants.navyPrimary,
+          AnimatedEntrance(
+            delay: const Duration(milliseconds: 80),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Status Presensi Hari Ini',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: AppConstants.navyPrimary,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text('Masuk: ${today?.checkIn ?? '-'}'),
-                      StatusBadge.fromAttendanceStatus(todayEval.checkInStatus),
-                      Text('Pulang: ${today?.checkOut ?? '-'}'),
-                      StatusBadge.fromAttendanceStatus(todayEval.checkOutStatus),
-                      if (todayEval.workDurationMinutes > 0)
-                        Text(
-                          'Durasi: ${DateTimeUtils.formatDuration(todayEval.workDurationMinutes)}',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                    ],
-                  ),
-                ],
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text('Masuk: ${today?.checkIn ?? '-'}'),
+                        StatusBadge.fromAttendanceStatus(todayEval.checkInStatus),
+                        Text('Pulang: ${today?.checkOut ?? '-'}'),
+                        StatusBadge.fromAttendanceStatus(todayEval.checkOutStatus),
+                        if (todayEval.workDurationMinutes > 0)
+                          Text(
+                            'Durasi: ${DateTimeUtils.formatDuration(todayEval.workDurationMinutes)}',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
           const SizedBox(height: 16),
 
           // Ringkasan Bulan Ini
-          GridView.count(
-            crossAxisCount: MediaQuery.of(context).size.width >= 700 ? 4 : 2,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            childAspectRatio: 1.45,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            children: [
-              SummaryStatCard(
-                label: 'Hadir Bulan Ini',
-                value: '${monthRows.length}',
-                subtitle: 'Total hari tercatat',
-                accentColor: AppConstants.navyBlue,
-                icon: Icons.calendar_today_rounded,
-              ),
-              SummaryStatCard(
-                label: 'Tepat Waktu',
-                value: '$countOnTime',
-                subtitle: 'Masuk <= ${policy.checkinTime}',
-                accentColor: AppConstants.successFg,
-                icon: Icons.check_circle_outline_rounded,
-              ),
-              SummaryStatCard(
-                label: 'Terlambat',
-                value: '$countLate',
-                subtitle: 'Lewat toleransi ${policy.lateTolerance}m',
-                accentColor: AppConstants.warningFg,
-                icon: Icons.schedule_rounded,
-              ),
-              SummaryStatCard(
-                label: 'Hari Lembur',
-                value: '$countOvertime',
-                subtitle: 'Tercatat lembur',
-                accentColor: AppConstants.infoFg,
-                icon: Icons.nights_stay_outlined,
-              ),
-            ],
+          AnimatedEntrance(
+            delay: const Duration(milliseconds: 150),
+            child: GridView.count(
+              crossAxisCount: MediaQuery.of(context).size.width >= 700 ? 4 : 2,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+              childAspectRatio: 1.45,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              children: [
+                SummaryStatCard(
+                  label: 'Hadir Bulan Ini',
+                  value: '${monthRows.length}',
+                  subtitle: 'Total hari tercatat',
+                  accentColor: AppConstants.navyBlue,
+                  icon: Icons.calendar_today_rounded,
+                ),
+                SummaryStatCard(
+                  label: 'Tepat Waktu',
+                  value: '$countOnTime',
+                  subtitle: 'Masuk <= ${policy.checkinTime}',
+                  accentColor: AppConstants.successFg,
+                  icon: Icons.check_circle_outline_rounded,
+                ),
+                SummaryStatCard(
+                  label: 'Terlambat',
+                  value: '$countLate',
+                  subtitle: 'Lewat toleransi ${policy.lateTolerance}m',
+                  accentColor: AppConstants.warningFg,
+                  icon: Icons.schedule_rounded,
+                ),
+                SummaryStatCard(
+                  label: 'Hari Lembur',
+                  value: '$countOvertime',
+                  subtitle: 'Tercatat lembur',
+                  accentColor: AppConstants.infoFg,
+                  icon: Icons.nights_stay_outlined,
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -745,36 +767,39 @@ class _EmployeeHistoryTabState extends State<_EmployeeHistoryTab> {
                       lateToleranceMinutes: widget.vm.branchPolicy.lateTolerance,
                       policyCheckOut: widget.vm.branchPolicy.checkoutTime,
                     );
-                    return Card(
-                      child: ListTile(
-                        onTap: () => showAttendanceDetailModal(
-                          context,
-                          r,
-                          widget.vm.branchPolicy,
-                          loadPhotos: widget.vm.loadRecordPhotos,
-                        ),
-                        title: Text(
-                          DateTimeUtils.formatDateId(r.date, withDay: true),
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        subtitle: Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Wrap(
-                            spacing: 8,
-                            runSpacing: 6,
-                            children: [
-                              Text('Masuk: ${r.checkIn ?? '-'}'),
-                              StatusBadge.fromAttendanceStatus(ev.checkInStatus),
-                              Text('Pulang: ${r.checkOut ?? '-'}'),
-                              StatusBadge.fromAttendanceStatus(ev.checkOutStatus),
-                              if ((r.overtimeCheckIn ?? '').isNotEmpty)
-                                StatusBadge.fromAttendanceStatus(
-                                  'Lembur ${r.overtimeCheckIn}-${r.overtimeCheckOut ?? '...'}',
-                                ),
-                            ],
+                    return AnimatedEntrance(
+                      delay: Duration(milliseconds: (index.clamp(0, 6)) * 35),
+                      child: Card(
+                        child: ListTile(
+                          onTap: () => showAttendanceDetailModal(
+                            context,
+                            r,
+                            widget.vm.branchPolicy,
+                            loadPhotos: widget.vm.loadRecordPhotos,
                           ),
+                          title: Text(
+                            DateTimeUtils.formatDateId(r.date, withDay: true),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                Text('Masuk: ${r.checkIn ?? '-'}'),
+                                StatusBadge.fromAttendanceStatus(ev.checkInStatus),
+                                Text('Pulang: ${r.checkOut ?? '-'}'),
+                                StatusBadge.fromAttendanceStatus(ev.checkOutStatus),
+                                if ((r.overtimeCheckIn ?? '').isNotEmpty)
+                                  StatusBadge.fromAttendanceStatus(
+                                    'Lembur ${r.overtimeCheckIn}-${r.overtimeCheckOut ?? '...'}',
+                                  ),
+                              ],
+                            ),
+                          ),
+                          trailing: const Icon(Icons.chevron_right_rounded),
                         ),
-                        trailing: const Icon(Icons.chevron_right_rounded),
                       ),
                     );
                   },
@@ -825,9 +850,13 @@ void showAttendanceDetailModal(
     );
   }
 
-  showDialog<void>(
+  showGeneralDialog<void>(
     context: context,
-    builder: (ctx) => AlertDialog(
+    barrierDismissible: true,
+    barrierLabel: 'Detail Absensi',
+    barrierColor: Colors.black.withValues(alpha: 0.48),
+    transitionDuration: const Duration(milliseconds: 220),
+    pageBuilder: (ctx, _, _) => AlertDialog(
       title: Text('${r.name} • ${DateTimeUtils.formatDateId(r.date)}'),
       content: SingleChildScrollView(
         child: FutureBuilder<AttendanceRecord>(
@@ -886,11 +915,21 @@ void showAttendanceDetailModal(
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(ctx).pop(),
+          onPressed: () => Navigator.of(context).pop(),
           child: const Text('Tutup'),
         ),
       ],
     ),
+    transitionBuilder: (_, animation, _, child) {
+      final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutBack);
+      return FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.92, end: 1.0).animate(curved),
+          child: child,
+        ),
+      );
+    },
   );
 }
 
@@ -932,13 +971,18 @@ class _EmployeeRequestsTabState extends State<_EmployeeRequestsTab> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      ElevatedButton.icon(
+                      AnimatedPressButton(
                         onPressed: () => _openLeaveDialog(context),
+                        backgroundColor: AppConstants.navyBlue,
+                        foregroundColor: Colors.white,
                         icon: const Icon(Icons.beach_access_outlined, size: 16),
                         label: const Text('Ajukan Cuti'),
                       ),
-                      OutlinedButton.icon(
+                      AnimatedPressButton(
                         onPressed: () => _openPermissionDialog(context),
+                        backgroundColor: Colors.white,
+                        foregroundColor: AppConstants.navyBlue,
+                        borderColor: AppConstants.borderSlate,
                         icon: const Icon(Icons.assignment_outlined, size: 16),
                         label: const Text('Ajukan Izin'),
                       ),
@@ -965,16 +1009,19 @@ class _EmployeeRequestsTabState extends State<_EmployeeRequestsTab> {
                         separatorBuilder: (_, _) => const SizedBox(height: 10),
                         itemBuilder: (_, i) {
                           final l = vm.myLeaves[i];
-                          return Card(
-                            child: ListTile(
-                              title: Text(
-                                '${l.leaveType} (${l.days.toStringAsFixed(0)} hari)',
-                                style: const TextStyle(fontWeight: FontWeight.w700),
+                          return AnimatedEntrance(
+                            delay: Duration(milliseconds: (i.clamp(0, 6)) * 35),
+                            child: Card(
+                              child: ListTile(
+                                title: Text(
+                                  '${l.leaveType} (${l.days.toStringAsFixed(0)} hari)',
+                                  style: const TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                                subtitle: Text(
+                                  '${DateTimeUtils.formatDateId(l.startDate)} s/d ${DateTimeUtils.formatDateId(l.endDate)}\n${l.reason}',
+                                ),
+                                trailing: StatusBadge.fromAttendanceStatus(l.status),
                               ),
-                              subtitle: Text(
-                                '${DateTimeUtils.formatDateId(l.startDate)} s/d ${DateTimeUtils.formatDateId(l.endDate)}\n${l.reason}',
-                              ),
-                              trailing: StatusBadge.fromAttendanceStatus(l.status),
                             ),
                           );
                         },
@@ -987,16 +1034,19 @@ class _EmployeeRequestsTabState extends State<_EmployeeRequestsTab> {
                         separatorBuilder: (_, _) => const SizedBox(height: 10),
                         itemBuilder: (_, i) {
                           final p = vm.myPermissions[i];
-                          return Card(
-                            child: ListTile(
-                              title: Text(
-                                p.permissionType,
-                                style: const TextStyle(fontWeight: FontWeight.w700),
+                          return AnimatedEntrance(
+                            delay: Duration(milliseconds: (i.clamp(0, 6)) * 35),
+                            child: Card(
+                              child: ListTile(
+                                title: Text(
+                                  p.permissionType,
+                                  style: const TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                                subtitle: Text(
+                                  '${DateTimeUtils.formatDateId(p.date)} • ${p.timeRange.isEmpty ? p.duration : p.timeRange}\n${p.reason}',
+                                ),
+                                trailing: StatusBadge.fromAttendanceStatus(p.status),
                               ),
-                              subtitle: Text(
-                                '${DateTimeUtils.formatDateId(p.date)} • ${p.timeRange.isEmpty ? p.duration : p.timeRange}\n${p.reason}',
-                              ),
-                              trailing: StatusBadge.fromAttendanceStatus(p.status),
                             ),
                           );
                         },
@@ -1205,42 +1255,51 @@ class _EmployeeAnnouncementsTab extends StatelessWidget {
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (_, i) {
         final a = list[i];
-        return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    StatusBadge.fromAttendanceStatus(a.category),
-                    const SizedBox(width: 8),
-                    if (a.letterNumber.isNotEmpty)
-                      Text(
-                        a.letterNumber,
-                        style: const TextStyle(fontSize: 12, color: AppConstants.textMuted),
-                      ),
-                  ],
+        return AnimatedEntrance(
+          delay: Duration(milliseconds: (i.clamp(0, 6)) * 40),
+          child: Card(
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                border: const Border(
+                  left: BorderSide(color: AppConstants.goldPrimary, width: 4),
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  a.title,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: AppConstants.navyPrimary,
+              ),
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      StatusBadge.fromAttendanceStatus(a.category),
+                      const SizedBox(width: 8),
+                      if (a.letterNumber.isNotEmpty)
+                        Text(
+                          a.letterNumber,
+                          style: const TextStyle(fontSize: 12, color: AppConstants.textMuted),
+                        ),
+                    ],
                   ),
-                ),
-                if (a.content.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text(a.content, style: const TextStyle(fontSize: 13)),
+                  const SizedBox(height: 8),
+                  Text(
+                    a.title,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: AppConstants.navyPrimary,
+                    ),
+                  ),
+                  if (a.content.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(a.content, style: const TextStyle(fontSize: 13)),
+                  ],
+                  const SizedBox(height: 8),
+                  Text(
+                    'Oleh ${a.createdBy} • ${DateTimeUtils.formatDateId(a.eventDate ?? a.createdAt)}',
+                    style: const TextStyle(fontSize: 11, color: AppConstants.textMuted),
+                  ),
                 ],
-                const SizedBox(height: 8),
-                Text(
-                  'Oleh ${a.createdBy} • ${DateTimeUtils.formatDateId(a.eventDate ?? a.createdAt)}',
-                  style: const TextStyle(fontSize: 11, color: AppConstants.textMuted),
-                ),
-              ],
+              ),
             ),
           ),
         );
@@ -1294,149 +1353,183 @@ class _EmployeeProfileTabState extends State<_EmployeeProfileTab> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 28,
-                  backgroundColor: AppConstants.goldPrimary,
-                  child: Text(
-                    u.initials,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      color: AppConstants.navyDeep,
+        AnimatedEntrance(
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        colors: [AppConstants.goldBright, AppConstants.navyBlue],
+                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        u.fullName,
+                    child: CircleAvatar(
+                      radius: 28,
+                      backgroundColor: AppConstants.goldPrimary,
+                      child: Text(
+                        u.initials,
                         style: const TextStyle(
-                          fontSize: 17,
                           fontWeight: FontWeight.w800,
-                          color: AppConstants.navyPrimary,
+                          color: AppConstants.navyDeep,
                         ),
                       ),
-                      Text(
-                        '${u.email} • NIP: ${u.nip ?? '-'}',
-                        style: const TextStyle(fontSize: 12, color: AppConstants.textMuted),
-                      ),
-                      Text(
-                        'Database: ${widget.vm.dbName.isEmpty ? AppConstants.dbName : widget.vm.dbName}',
-                        style: const TextStyle(fontSize: 11, color: AppConstants.infoFg),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          u.fullName,
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: AppConstants.navyPrimary,
+                          ),
+                        ),
+                        Text(
+                          '${u.email} • NIP: ${u.nip ?? '-'}',
+                          style: const TextStyle(fontSize: 12, color: AppConstants.textMuted),
+                        ),
+                        Text(
+                          'Database: ${widget.vm.dbName.isEmpty ? AppConstants.dbName : widget.vm.dbName}',
+                          style: const TextStyle(fontSize: 11, color: AppConstants.infoFg),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
         const SizedBox(height: 14),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(
-                  'Perbarui Data Profil (Sinkron ke MySQL)',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Nama Lengkap'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _nipCtrl,
-                  decoration: const InputDecoration(labelText: 'NIP'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _phoneCtrl,
-                  decoration: const InputDecoration(labelText: 'No. WhatsApp / HP'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _jobCtrl,
-                  decoration: const InputDecoration(labelText: 'Jabatan / Posisi'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _domicileCtrl,
-                  decoration: const InputDecoration(labelText: 'Domisili'),
-                ),
-                const SizedBox(height: 14),
-                ElevatedButton(
-                  onPressed: widget.vm.isBusy
-                      ? null
-                      : () async {
-                          final ok = await widget.vm.updateProfile(
-                            fullName: _nameCtrl.text,
-                            nip: _nipCtrl.text,
-                            phone: _phoneCtrl.text,
-                            domicile: _domicileCtrl.text,
-                            specialization: _jobCtrl.text,
-                          );
-                          if (ok) widget.authVm.syncCurrentUser(widget.vm.user);
-                        },
-                  child: const Text('Simpan Perubahan Profil'),
-                ),
-              ],
+        AnimatedEntrance(
+          delay: const Duration(milliseconds: 70),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Perbarui Data Profil (Sinkron ke MySQL)',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _nameCtrl,
+                    decoration: const InputDecoration(labelText: 'Nama Lengkap'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _nipCtrl,
+                    decoration: const InputDecoration(labelText: 'NIP'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _phoneCtrl,
+                    decoration: const InputDecoration(labelText: 'No. WhatsApp / HP'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _jobCtrl,
+                    decoration: const InputDecoration(labelText: 'Jabatan / Posisi'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _domicileCtrl,
+                    decoration: const InputDecoration(labelText: 'Domisili'),
+                  ),
+                  const SizedBox(height: 14),
+                  AnimatedPressButton(
+                    isLoading: widget.vm.isBusy,
+                    onPressed: widget.vm.isBusy
+                        ? null
+                        : () async {
+                            final ok = await widget.vm.updateProfile(
+                              fullName: _nameCtrl.text,
+                              nip: _nipCtrl.text,
+                              phone: _phoneCtrl.text,
+                              domicile: _domicileCtrl.text,
+                              specialization: _jobCtrl.text,
+                            );
+                            if (ok) widget.authVm.syncCurrentUser(widget.vm.user);
+                          },
+                    backgroundColor: AppConstants.navyBlue,
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: AppConstants.navyLight,
+                    disabledForegroundColor: Colors.white70,
+                    icon: const Icon(Icons.save_rounded),
+                    label: const Text('Simpan Perubahan Profil'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
         const SizedBox(height: 14),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(
-                  'Ubah Kata Sandi',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _newPasswordCtrl,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Kata Sandi Baru (min. 6 karakter)',
+        AnimatedEntrance(
+          delay: const Duration(milliseconds: 130),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Ubah Kata Sandi',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
                   ),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton(
-                  onPressed: widget.vm.isBusy
-                      ? null
-                      : () async {
-                          if (_newPasswordCtrl.text.length < 6) return;
-                          final ok = await widget.vm.changePassword(_newPasswordCtrl.text);
-                          if (ok) {
-                            _newPasswordCtrl.clear();
-                            widget.authVm.syncCurrentUser(widget.vm.user);
-                          }
-                        },
-                  child: const Text('Perbarui Kata Sandi'),
-                ),
-              ],
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _newPasswordCtrl,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Kata Sandi Baru (min. 6 karakter)',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  AnimatedPressButton(
+                    isLoading: widget.vm.isBusy,
+                    onPressed: widget.vm.isBusy
+                        ? null
+                        : () async {
+                            if (_newPasswordCtrl.text.length < 6) return;
+                            final ok = await widget.vm.changePassword(_newPasswordCtrl.text);
+                            if (ok) {
+                              _newPasswordCtrl.clear();
+                              widget.authVm.syncCurrentUser(widget.vm.user);
+                            }
+                          },
+                    backgroundColor: Colors.white,
+                    foregroundColor: AppConstants.navyBlue,
+                    borderColor: AppConstants.borderSlate,
+                    disabledBackgroundColor: const Color(0xFFF1F5F9),
+                    disabledForegroundColor: AppConstants.textMuted,
+                    icon: const Icon(Icons.lock_reset_rounded),
+                    label: const Text('Perbarui Kata Sandi'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
         const SizedBox(height: 16),
-        ElevatedButton.icon(
-          style: ElevatedButton.styleFrom(backgroundColor: AppConstants.dangerFg),
-          onPressed: widget.authVm.logout,
-          icon: const Icon(Icons.logout_rounded),
-          label: const Text('Keluar dari Akun'),
+        AnimatedEntrance(
+          delay: const Duration(milliseconds: 180),
+          child: AnimatedPressButton(
+            onPressed: widget.authVm.logout,
+            backgroundColor: AppConstants.dangerFg,
+            foregroundColor: Colors.white,
+            icon: const Icon(Icons.logout_rounded),
+            label: const Text('Keluar dari Akun'),
+          ),
         ),
       ],
     );

@@ -53,10 +53,11 @@ class StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: foreground.withValues(alpha: 0.22)),
       ),
       child: Text(
         label,
@@ -70,7 +71,7 @@ class StatusBadge extends StatelessWidget {
   }
 }
 
-class SummaryStatCard extends StatelessWidget {
+class SummaryStatCard extends StatefulWidget {
   final String label;
   final String value;
   final String subtitle;
@@ -87,52 +88,106 @@ class SummaryStatCard extends StatelessWidget {
   });
 
   @override
+  State<SummaryStatCard> createState() => _SummaryStatCardState();
+}
+
+class _SummaryStatCardState extends State<SummaryStatCard> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Container(
+    final parsedTarget = int.tryParse(widget.value.trim());
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        transform: Matrix4.translationValues(0, _hovered ? -2 : 0, 0),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          border: Border(top: BorderSide(color: accentColor, width: 3.5)),
-        ),
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(icon, size: 17, color: accentColor),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppConstants.textMuted,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
-                color: AppConstants.navyPrimary,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              subtitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, color: AppConstants.textMuted),
+          color: AppConstants.surfaceWhite,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: _hovered
+                ? widget.accentColor.withValues(alpha: 0.42)
+                : AppConstants.borderSlate,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: widget.accentColor.withValues(alpha: _hovered ? 0.14 : 0.06),
+              blurRadius: _hovered ? 16 : 10,
+              offset: Offset(0, _hovered ? 6 : 3),
             ),
           ],
+        ),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border(top: BorderSide(color: widget.accentColor, width: 3.5)),
+          ),
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      color: widget.accentColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(widget.icon, size: 15, color: widget.accentColor),
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      widget.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppConstants.textMuted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (parsedTarget != null)
+                TweenAnimationBuilder<int>(
+                  tween: IntTween(begin: 0, end: parsedTarget),
+                  duration: const Duration(milliseconds: 520),
+                  curve: Curves.easeOutCubic,
+                  builder: (_, val, _) => Text(
+                    '$val',
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      color: AppConstants.navyPrimary,
+                    ),
+                  ),
+                )
+              else
+                Text(
+                  widget.value,
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    color: AppConstants.navyPrimary,
+                  ),
+                ),
+              const SizedBox(height: 2),
+              Text(
+                widget.subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11, color: AppConstants.textMuted),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -157,6 +212,15 @@ class BrandLogosRow extends StatelessWidget {
         color: darkBackground ? Colors.white : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppConstants.borderSlate),
+        boxShadow: darkBackground
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.14),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ]
+            : null,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -212,7 +276,8 @@ class DbStatusChip extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(999),
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: connected ? AppConstants.successBg : AppConstants.dangerBg,

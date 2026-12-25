@@ -159,14 +159,16 @@ class _AdminShellState extends State<AdminShell> {
                     Expanded(
                       child: Stack(
                         children: [
-                          AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 260),
-                            switchInCurve: Curves.easeOutCubic,
-                            switchOutCurve: Curves.easeInCubic,
-                            child: KeyedSubtree(
-                              key: ValueKey<int>(_selectedIndex),
-                              child: pages[_selectedIndex],
-                            ),
+                          PageSwitchLoadingHost(
+                            currentIndex: _selectedIndex,
+                            pageTitles: const [
+                              'Dashboard',
+                              'Absensi',
+                              'Approval',
+                              'Karyawan',
+                              'Kebijakan',
+                            ],
+                            child: pages[_selectedIndex],
                           ),
                           if (vm.isBusy)
                             Positioned.fill(
@@ -230,49 +232,53 @@ class _AdminDashboardTab extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          GridView.count(
-            crossAxisCount: isWide ? 4 : 2,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            childAspectRatio: 1.45,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            children: [
-              SummaryStatCard(
-                label: 'Total Pegawai',
-                value: '${vm.accounts.length}',
-                subtitle: 'Akun terdaftar di MySQL',
-                accentColor: AppConstants.navyBlue,
-                icon: Icons.groups_rounded,
-              ),
-              SummaryStatCard(
-                label: 'Hadir Hari Ini',
-                value: '${todayRows.length}',
-                subtitle: '$lateToday terlambat hari ini',
-                accentColor: AppConstants.successFg,
-                icon: Icons.how_to_reg_rounded,
-              ),
-              SummaryStatCard(
-                label: 'Total Log Absensi',
-                value: '${vm.attendance.length}',
-                subtitle: 'Dari tabel attendance',
-                accentColor: AppConstants.infoFg,
-                icon: Icons.storage_rounded,
-              ),
-              SummaryStatCard(
-                label: 'Menunggu Approval',
-                value: '${vm.totalPendingApprovals}',
-                subtitle: '${vm.pendingLeaveCount} cuti • ${vm.pendingPermissionCount} izin',
-                accentColor: AppConstants.warningFg,
-                icon: Icons.pending_actions_rounded,
-              ),
-            ],
+          AnimatedEntrance(
+            child: GridView.count(
+              crossAxisCount: isWide ? 4 : 2,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+              childAspectRatio: 1.45,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              children: [
+                SummaryStatCard(
+                  label: 'Total Pegawai',
+                  value: '${vm.accounts.length}',
+                  subtitle: 'Akun terdaftar di MySQL',
+                  accentColor: AppConstants.navyBlue,
+                  icon: Icons.groups_rounded,
+                ),
+                SummaryStatCard(
+                  label: 'Hadir Hari Ini',
+                  value: '${todayRows.length}',
+                  subtitle: '$lateToday terlambat hari ini',
+                  accentColor: AppConstants.successFg,
+                  icon: Icons.how_to_reg_rounded,
+                ),
+                SummaryStatCard(
+                  label: 'Total Log Absensi',
+                  value: '${vm.attendance.length}',
+                  subtitle: 'Dari tabel attendance',
+                  accentColor: AppConstants.infoFg,
+                  icon: Icons.storage_rounded,
+                ),
+                SummaryStatCard(
+                  label: 'Menunggu Approval',
+                  value: '${vm.totalPendingApprovals}',
+                  subtitle: '${vm.pendingLeaveCount} cuti • ${vm.pendingPermissionCount} izin',
+                  accentColor: AppConstants.warningFg,
+                  icon: Icons.pending_actions_rounded,
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 16),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
+          AnimatedEntrance(
+            delay: const Duration(milliseconds: 90),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SizedBox(
@@ -330,9 +336,10 @@ class _AdminDashboardTab extends StatelessWidget {
               ),
             ),
           ),
-        ],
-      ),
-    );
+        ),
+      ],
+    ),
+  );
   }
 }
 
@@ -405,13 +412,17 @@ class _AdminAttendanceTabState extends State<_AdminAttendanceTab> {
                 ],
                 onChanged: (v) => setState(() => _selectedMonth = v ?? 'ALL'),
               ),
-              ElevatedButton.icon(
+              AnimatedPressButton(
                 onPressed: filtered.isEmpty
                     ? null
                     : () => vm.exportPdf(
                           filtered,
                           _selectedMonth == 'ALL' ? 'Semua Periode' : 'Periode $_selectedMonth',
                         ),
+                backgroundColor: AppConstants.navyBlue,
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: const Color(0xFFE2E8F0),
+                disabledForegroundColor: const Color(0xFF475569),
                 icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
                 label: Text('Cetak PDF (${filtered.length})'),
               ),
@@ -434,61 +445,64 @@ class _AdminAttendanceTabState extends State<_AdminAttendanceTab> {
                       lateToleranceMinutes: vm.branchPolicy.lateTolerance,
                       policyCheckOut: vm.branchPolicy.checkoutTime,
                     );
-                    return Card(
-                      child: ListTile(
-                        onTap: () => showAttendanceDetailModal(
-                          context,
-                          r,
-                          vm.branchPolicy,
-                          loadPhotos: vm.loadRecordPhotos,
-                        ),
-                        title: Text(
-                          '${r.name} • ${DateTimeUtils.formatDateId(r.date)}',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        subtitle: Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Wrap(
-                            spacing: 8,
-                            runSpacing: 6,
-                            children: [
-                              Text('Masuk: ${r.checkIn ?? '-'}'),
-                              StatusBadge.fromAttendanceStatus(ev.checkInStatus),
-                              Text('Pulang: ${r.checkOut ?? '-'}'),
-                              StatusBadge.fromAttendanceStatus(ev.checkOutStatus),
-                              if (ev.workDurationMinutes > 0)
-                                Text(DateTimeUtils.formatDuration(ev.workDurationMinutes)),
-                            ],
+                    return AnimatedEntrance(
+                      delay: Duration(milliseconds: (idx.clamp(0, 6)) * 35),
+                      child: Card(
+                        child: ListTile(
+                          onTap: () => showAttendanceDetailModal(
+                            context,
+                            r,
+                            vm.branchPolicy,
+                            loadPhotos: vm.loadRecordPhotos,
                           ),
-                        ),
-                        trailing: IconButton(
-                          tooltip: 'Hapus catatan absensi',
-                          icon: const Icon(Icons.delete_outline_rounded, color: AppConstants.dangerFg),
-                          onPressed: () async {
-                            final confirm = await showDialog<bool>(
-                              context: context,
-                              builder: (ctx) => AlertDialog(
-                                title: const Text('Hapus Catatan Absensi?'),
-                                content: Text('Hapus presensi ${r.name} tanggal ${r.date}?'),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () => Navigator.of(ctx).pop(false),
-                                    child: const Text('Batal'),
-                                  ),
-                                  ElevatedButton(
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: AppConstants.dangerFg,
+                          title: Text(
+                            '${r.name} • ${DateTimeUtils.formatDateId(r.date)}',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                Text('Masuk: ${r.checkIn ?? '-'}'),
+                                StatusBadge.fromAttendanceStatus(ev.checkInStatus),
+                                Text('Pulang: ${r.checkOut ?? '-'}'),
+                                StatusBadge.fromAttendanceStatus(ev.checkOutStatus),
+                                if (ev.workDurationMinutes > 0)
+                                  Text(DateTimeUtils.formatDuration(ev.workDurationMinutes)),
+                              ],
+                            ),
+                          ),
+                          trailing: IconButton(
+                            tooltip: 'Hapus catatan absensi',
+                            icon: const Icon(Icons.delete_outline_rounded, color: AppConstants.dangerFg),
+                            onPressed: () async {
+                              final confirm = await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  title: const Text('Hapus Catatan Absensi?'),
+                                  content: Text('Hapus presensi ${r.name} tanggal ${r.date}?'),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.of(ctx).pop(false),
+                                      child: const Text('Batal'),
                                     ),
-                                    onPressed: () => Navigator.of(ctx).pop(true),
-                                    child: const Text('Hapus'),
-                                  ),
-                                ],
-                              ),
-                            );
-                            if (confirm == true) {
-                              await vm.deleteAttendance(r.id);
-                            }
-                          },
+                                    ElevatedButton(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: AppConstants.dangerFg,
+                                      ),
+                                      onPressed: () => Navigator.of(ctx).pop(true),
+                                      child: const Text('Hapus'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (confirm == true) {
+                                await vm.deleteAttendance(r.id);
+                              }
+                            },
+                          ),
                         ),
                       ),
                     );
@@ -527,70 +541,81 @@ class _AdminApprovalsTab extends StatelessWidget {
                         separatorBuilder: (_, _) => const SizedBox(height: 10),
                         itemBuilder: (ctx, i) {
                           final l = vm.leaves[i];
-                          return Card(
-                            child: Padding(
-                              padding: const EdgeInsets.all(14),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          '${l.employeeName} — ${l.leaveType}',
-                                          style: const TextStyle(fontWeight: FontWeight.w800),
+                          return AnimatedEntrance(
+                            delay: Duration(milliseconds: (i.clamp(0, 6)) * 35),
+                            child: Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            '${l.employeeName} — ${l.leaveType}',
+                                            style: const TextStyle(fontWeight: FontWeight.w800),
+                                          ),
                                         ),
-                                      ),
-                                      StatusBadge.fromAttendanceStatus(l.status),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    '${DateTimeUtils.formatDateId(l.startDate)} s/d ${DateTimeUtils.formatDateId(l.endDate)} (${l.days.toStringAsFixed(0)} hari)',
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                  Text(l.reason, style: const TextStyle(fontSize: 13)),
-                                  const SizedBox(height: 10),
-                                  Wrap(
-                                    spacing: 8,
-                                    children: [
-                                      ElevatedButton(
-                                        style: ElevatedButton.styleFrom(
+                                        StatusBadge.fromAttendanceStatus(l.status),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      '${DateTimeUtils.formatDateId(l.startDate)} s/d ${DateTimeUtils.formatDateId(l.endDate)} (${l.days.toStringAsFixed(0)} hari)',
+                                      style: const TextStyle(fontSize: 12),
+                                    ),
+                                    Text(l.reason, style: const TextStyle(fontSize: 13)),
+                                    const SizedBox(height: 10),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: [
+                                        AnimatedPressButton(
+                                          onPressed: vm.isBusy
+                                              ? null
+                                              : () => vm.decideLeave(
+                                                    leaveId: l.id,
+                                                    status: 'Disetujui Resmi',
+                                                  ),
                                           backgroundColor: AppConstants.successFg,
+                                          foregroundColor: Colors.white,
+                                          disabledBackgroundColor: const Color(0xFFE2E8F0),
+                                          disabledForegroundColor: const Color(0xFF475569),
+                                          icon: const Icon(Icons.check_rounded, size: 16),
+                                          label: const Text('Setujui'),
                                         ),
-                                        onPressed: vm.isBusy
-                                            ? null
-                                            : () => vm.decideLeave(
-                                                  leaveId: l.id,
-                                                  status: 'Disetujui Resmi',
-                                                ),
-                                        child: const Text('Setujui'),
-                                      ),
-                                      OutlinedButton(
-                                        onPressed: vm.isBusy
-                                            ? null
-                                            : () => vm.decideLeave(
-                                                  leaveId: l.id,
-                                                  status: 'Ditahan',
-                                                ),
-                                        child: const Text('Tahan'),
-                                      ),
-                                      OutlinedButton(
-                                        style: OutlinedButton.styleFrom(
+                                        AnimatedPressButton(
+                                          onPressed: vm.isBusy
+                                              ? null
+                                              : () => vm.decideLeave(
+                                                    leaveId: l.id,
+                                                    status: 'Ditahan',
+                                                  ),
+                                          backgroundColor: Colors.white,
+                                          foregroundColor: AppConstants.navyBlue,
+                                          borderColor: AppConstants.borderSlate,
+                                          icon: const Icon(Icons.pause_rounded, size: 16),
+                                          label: const Text('Tahan'),
+                                        ),
+                                        AnimatedPressButton(
+                                          onPressed: vm.isBusy
+                                              ? null
+                                              : () => vm.decideLeave(
+                                                    leaveId: l.id,
+                                                    status: 'Ditolak',
+                                                  ),
+                                          backgroundColor: Colors.white,
                                           foregroundColor: AppConstants.dangerFg,
+                                          borderColor: AppConstants.dangerFg.withValues(alpha: 0.35),
+                                          icon: const Icon(Icons.close_rounded, size: 16),
+                                          label: const Text('Tolak'),
                                         ),
-                                        onPressed: vm.isBusy
-                                            ? null
-                                            : () => vm.decideLeave(
-                                                  leaveId: l.id,
-                                                  status: 'Ditolak',
-                                                ),
-                                        child: const Text('Tolak'),
-                                      ),
-                                    ],
-                                  ),
-                                ],
+                                      ],
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           );
@@ -604,70 +629,81 @@ class _AdminApprovalsTab extends StatelessWidget {
                         separatorBuilder: (_, _) => const SizedBox(height: 10),
                         itemBuilder: (ctx, i) {
                           final p = vm.permissions[i];
-                          return Card(
-                            child: Padding(
-                              padding: const EdgeInsets.all(14),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          '${p.employeeName} — ${p.permissionType}',
-                                          style: const TextStyle(fontWeight: FontWeight.w800),
+                          return AnimatedEntrance(
+                            delay: Duration(milliseconds: (i.clamp(0, 6)) * 35),
+                            child: Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            '${p.employeeName} — ${p.permissionType}',
+                                            style: const TextStyle(fontWeight: FontWeight.w800),
+                                          ),
                                         ),
-                                      ),
-                                      StatusBadge.fromAttendanceStatus(p.status),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    '${DateTimeUtils.formatDateId(p.date)} • ${p.timeRange.isEmpty ? p.duration : p.timeRange}',
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                  Text(p.reason, style: const TextStyle(fontSize: 13)),
-                                  const SizedBox(height: 10),
-                                  Wrap(
-                                    spacing: 8,
-                                    children: [
-                                      ElevatedButton(
-                                        style: ElevatedButton.styleFrom(
+                                        StatusBadge.fromAttendanceStatus(p.status),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      '${DateTimeUtils.formatDateId(p.date)} • ${p.timeRange.isEmpty ? p.duration : p.timeRange}',
+                                      style: const TextStyle(fontSize: 12),
+                                    ),
+                                    Text(p.reason, style: const TextStyle(fontSize: 13)),
+                                    const SizedBox(height: 10),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: [
+                                        AnimatedPressButton(
+                                          onPressed: vm.isBusy
+                                              ? null
+                                              : () => vm.decidePermission(
+                                                    permId: p.id,
+                                                    status: 'Disetujui Resmi',
+                                                  ),
                                           backgroundColor: AppConstants.successFg,
+                                          foregroundColor: Colors.white,
+                                          disabledBackgroundColor: const Color(0xFFE2E8F0),
+                                          disabledForegroundColor: const Color(0xFF475569),
+                                          icon: const Icon(Icons.check_rounded, size: 16),
+                                          label: const Text('Setujui'),
                                         ),
-                                        onPressed: vm.isBusy
-                                            ? null
-                                            : () => vm.decidePermission(
-                                                  permId: p.id,
-                                                  status: 'Disetujui Resmi',
-                                                ),
-                                        child: const Text('Setujui'),
-                                      ),
-                                      OutlinedButton(
-                                        onPressed: vm.isBusy
-                                            ? null
-                                            : () => vm.decidePermission(
-                                                  permId: p.id,
-                                                  status: 'Ditahan',
-                                                ),
-                                        child: const Text('Tahan'),
-                                      ),
-                                      OutlinedButton(
-                                        style: OutlinedButton.styleFrom(
+                                        AnimatedPressButton(
+                                          onPressed: vm.isBusy
+                                              ? null
+                                              : () => vm.decidePermission(
+                                                    permId: p.id,
+                                                    status: 'Ditahan',
+                                                  ),
+                                          backgroundColor: Colors.white,
+                                          foregroundColor: AppConstants.navyBlue,
+                                          borderColor: AppConstants.borderSlate,
+                                          icon: const Icon(Icons.pause_rounded, size: 16),
+                                          label: const Text('Tahan'),
+                                        ),
+                                        AnimatedPressButton(
+                                          onPressed: vm.isBusy
+                                              ? null
+                                              : () => vm.decidePermission(
+                                                    permId: p.id,
+                                                    status: 'Ditolak',
+                                                  ),
+                                          backgroundColor: Colors.white,
                                           foregroundColor: AppConstants.dangerFg,
+                                          borderColor: AppConstants.dangerFg.withValues(alpha: 0.35),
+                                          icon: const Icon(Icons.close_rounded, size: 16),
+                                          label: const Text('Tolak'),
                                         ),
-                                        onPressed: vm.isBusy
-                                            ? null
-                                            : () => vm.decidePermission(
-                                                  permId: p.id,
-                                                  status: 'Ditolak',
-                                                ),
-                                        child: const Text('Tolak'),
-                                      ),
-                                    ],
-                                  ),
-                                ],
+                                      ],
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           );
@@ -741,65 +777,68 @@ class _AdminEmployeesTabState extends State<_AdminEmployeesTab> {
             separatorBuilder: (_, _) => const SizedBox(height: 10),
             itemBuilder: (_, idx) {
               final u = users[idx];
-              return Card(
-                child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: u.isAdminOrSupervisor
-                        ? AppConstants.goldPrimary
-                        : AppConstants.navyBlue,
-                    child: Text(
-                      u.initials,
-                      style: TextStyle(
-                        color: u.isAdminOrSupervisor ? AppConstants.navyDeep : Colors.white,
-                        fontWeight: FontWeight.w800,
+              return AnimatedEntrance(
+                delay: Duration(milliseconds: (idx.clamp(0, 6)) * 35),
+                child: Card(
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: u.isAdminOrSupervisor
+                          ? AppConstants.goldPrimary
+                          : AppConstants.navyBlue,
+                      child: Text(
+                        u.initials,
+                        style: TextStyle(
+                          color: u.isAdminOrSupervisor ? AppConstants.navyDeep : Colors.white,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
-                  ),
-                  title: Text(
-                    u.fullName,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  subtitle: Text(
-                    'NIP: ${u.nip ?? '-'} • ${u.specialization ?? '-'}\n${u.email} • ${u.phone}',
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                  trailing: Wrap(
-                    spacing: 4,
-                    children: [
-                      IconButton(
-                        tooltip: 'Edit Pegawai',
-                        icon: const Icon(Icons.edit_outlined),
-                        onPressed: () => _openEditUserDialog(context, u),
-                      ),
-                      if (u.id != widget.vm.user.id)
+                    title: Text(
+                      u.fullName,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: Text(
+                      'NIP: ${u.nip ?? '-'} • ${u.specialization ?? '-'}\n${u.email} • ${u.phone}',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    trailing: Wrap(
+                      spacing: 4,
+                      children: [
                         IconButton(
-                          tooltip: 'Hapus Pegawai',
-                          icon: const Icon(Icons.delete_outline, color: AppConstants.dangerFg),
-                          onPressed: () async {
-                            final ok = await showDialog<bool>(
-                              context: context,
-                              builder: (ctx) => AlertDialog(
-                                title: const Text('Hapus Akun Pegawai?'),
-                                content: Text('Hapus permanen ${u.fullName} beserta data absensinya?'),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () => Navigator.of(ctx).pop(false),
-                                    child: const Text('Batal'),
-                                  ),
-                                  ElevatedButton(
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: AppConstants.dangerFg,
-                                    ),
-                                    onPressed: () => Navigator.of(ctx).pop(true),
-                                    child: const Text('Hapus'),
-                                  ),
-                                ],
-                              ),
-                            );
-                            if (ok == true) await widget.vm.deleteUser(u.id);
-                          },
+                          tooltip: 'Edit Pegawai',
+                          icon: const Icon(Icons.edit_outlined),
+                          onPressed: () => _openEditUserDialog(context, u),
                         ),
-                    ],
+                        if (u.id != widget.vm.user.id)
+                          IconButton(
+                            tooltip: 'Hapus Pegawai',
+                            icon: const Icon(Icons.delete_outline, color: AppConstants.dangerFg),
+                            onPressed: () async {
+                              final ok = await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  title: const Text('Hapus Akun Pegawai?'),
+                                  content: Text('Hapus permanen ${u.fullName} beserta data absensinya?'),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.of(ctx).pop(false),
+                                      child: const Text('Batal'),
+                                    ),
+                                    ElevatedButton(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: AppConstants.dangerFg,
+                                      ),
+                                      onPressed: () => Navigator.of(ctx).pop(true),
+                                      child: const Text('Hapus'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (ok == true) await widget.vm.deleteUser(u.id);
+                            },
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               );
@@ -1005,7 +1044,8 @@ class _AdminPolicyAndAnnouncementsTabState extends State<_AdminPolicyAndAnnounce
                   ],
                 ),
                 const SizedBox(height: 14),
-                ElevatedButton(
+                AnimatedPressButton(
+                  isLoading: vm.isBusy,
                   onPressed: vm.isBusy
                       ? null
                       : () async {
@@ -1021,7 +1061,12 @@ class _AdminPolicyAndAnnouncementsTabState extends State<_AdminPolicyAndAnnounce
                             ),
                           );
                         },
-                  child: const Text('Simpan Kebijakan Cabang ke MySQL'),
+                  backgroundColor: AppConstants.navyBlue,
+                  foregroundColor: Colors.white,
+                  disabledBackgroundColor: AppConstants.navyLight,
+                  disabledForegroundColor: Colors.white70,
+                  icon: const Icon(Icons.save_rounded),
+                  label: const Text('Simpan Kebijakan Cabang ke MySQL'),
                 ),
               ],
             ),
@@ -1044,8 +1089,10 @@ class _AdminPolicyAndAnnouncementsTabState extends State<_AdminPolicyAndAnnounce
                       'Pengumuman Cabang',
                       style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
                     ),
-                    ElevatedButton.icon(
+                    AnimatedPressButton(
                       onPressed: () => _openAddAnnouncementDialog(context),
+                      backgroundColor: AppConstants.navyBlue,
+                      foregroundColor: Colors.white,
                       icon: const Icon(Icons.add_rounded, size: 17),
                       label: const Text('Buat Pengumuman'),
                     ),

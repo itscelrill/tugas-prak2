@@ -7,6 +7,7 @@ import 'data/services/camera_service.dart';
 import 'data/services/local_storage_service.dart';
 import 'data/services/location_service.dart';
 import 'ui/core/widgets/animated_widgets.dart';
+import 'ui/core/widgets/sinergo_widgets.dart';
 import 'ui/features/admin/view_models/admin_view_model.dart';
 import 'ui/features/admin/views/admin_shell.dart';
 import 'ui/features/auth/view_models/auth_view_model.dart';
@@ -86,9 +87,18 @@ class SinerGoApp extends StatelessWidget {
           }
 
           return AnimatedSwitcher(
-            duration: const Duration(milliseconds: 350),
+            duration: const Duration(milliseconds: 380),
             switchInCurve: Curves.easeOutCubic,
             switchOutCurve: Curves.easeInCubic,
+            transitionBuilder: (widget, animation) {
+              return FadeTransition(
+                opacity: animation,
+                child: ScaleTransition(
+                  scale: Tween<double>(begin: 0.97, end: 1.0).animate(animation),
+                  child: widget,
+                ),
+              );
+            },
             child: child,
           );
         },
@@ -115,14 +125,68 @@ class _SplashLoadingView extends StatelessWidget {
             ],
           ),
         ),
-        child: const Center(
+        child: Center(
           child: Padding(
-            padding: EdgeInsets.all(24),
-            child: SpinningSinerGoLoader(
-              title: 'SinerGo — Bank Mandiri Taspen',
-              subtitle: 'Menghubungkan ke database MySQL Laragon...',
-              size: 118,
-              darkBackground: true,
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 400),
+              child: AnimatedEntrance(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 28,
+                    vertical: 30,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(28),
+                    color: Colors.white.withValues(alpha: 0.08),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.18),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.36),
+                        blurRadius: 34,
+                        offset: const Offset(0, 14),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const BrandLogosRow(height: 24, darkBackground: true),
+                      const SizedBox(height: 24),
+                      const SpinningSinerGoLoader(
+                        title: 'SinerGo Digital Presensi',
+                        subtitle: 'Menghubungkan ke database MySQL Laragon...',
+                        size: 112,
+                        darkBackground: true,
+                      ),
+                      const SizedBox(height: 18),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(999),
+                          color: Colors.white.withValues(alpha: 0.1),
+                          border: Border.all(
+                            color: AppConstants.goldBright.withValues(alpha: 0.32),
+                          ),
+                        ),
+                        child: const Text(
+                          'Bank Mandiri Taspen • KCP Cibinong',
+                          style: TextStyle(
+                            color: AppConstants.goldBright,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
         ),

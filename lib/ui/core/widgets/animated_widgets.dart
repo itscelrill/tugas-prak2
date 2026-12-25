@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_constants.dart';
@@ -32,17 +33,17 @@ class _SpinningSinerGoLoaderState extends State<SpinningSinerGoLoader>
     super.initState();
     _outerCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1400),
+      duration: const Duration(milliseconds: 1300),
     )..repeat();
 
     _innerCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2000),
+      duration: const Duration(milliseconds: 1900),
     )..repeat();
 
     _pulseCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1500),
+      duration: const Duration(milliseconds: 1400),
     )..repeat(reverse: true);
   }
 
@@ -68,11 +69,11 @@ class _SpinningSinerGoLoaderState extends State<SpinningSinerGoLoader>
           child: Stack(
             alignment: Alignment.center,
             children: [
-              // Subtle pulsing halo
+              // Pulsing glow halo
               AnimatedBuilder(
                 animation: _pulseCtrl,
                 builder: (_, _) {
-                  final scale = 0.94 + (_pulseCtrl.value * 0.12);
+                  final scale = 0.94 + (_pulseCtrl.value * 0.14);
                   return Transform.scale(
                     scale: scale,
                     child: Container(
@@ -82,7 +83,7 @@ class _SpinningSinerGoLoaderState extends State<SpinningSinerGoLoader>
                         shape: BoxShape.circle,
                         gradient: RadialGradient(
                           colors: [
-                            AppConstants.goldBright.withValues(alpha: 0.25),
+                            AppConstants.goldBright.withValues(alpha: 0.28),
                             AppConstants.goldBright.withValues(alpha: 0.0),
                           ],
                         ),
@@ -100,7 +101,9 @@ class _SpinningSinerGoLoaderState extends State<SpinningSinerGoLoader>
                     size: Size(widget.size * 0.92, widget.size * 0.92),
                     painter: _ArcRingPainter(
                       color: AppConstants.goldBright,
-                      trackColor: Colors.white.withValues(alpha: 0.15),
+                      trackColor: widget.darkBackground
+                          ? Colors.white.withValues(alpha: 0.16)
+                          : AppConstants.navyBlue.withValues(alpha: 0.14),
                       strokeWidth: 4.5,
                       sweepRadians: math.pi * 1.25,
                     ),
@@ -116,7 +119,9 @@ class _SpinningSinerGoLoaderState extends State<SpinningSinerGoLoader>
                     size: Size(widget.size * 0.72, widget.size * 0.72),
                     painter: _ArcRingPainter(
                       color: const Color(0xFF38BDF8),
-                      trackColor: Colors.white.withValues(alpha: 0.08),
+                      trackColor: widget.darkBackground
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : AppConstants.navyBlue.withValues(alpha: 0.08),
                       strokeWidth: 3.2,
                       sweepRadians: math.pi * 0.9,
                     ),
@@ -145,25 +150,25 @@ class _SpinningSinerGoLoaderState extends State<SpinningSinerGoLoader>
                   errorBuilder: (_, _, _) => const Icon(
                     Icons.account_balance_rounded,
                     color: AppConstants.navyBlue,
-                    size: 26,
+                    size: 24,
                   ),
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
         Text(
           widget.title,
           textAlign: TextAlign.center,
           style: TextStyle(
             color: titleColor,
             fontWeight: FontWeight.w800,
-            fontSize: 18,
+            fontSize: 17,
             letterSpacing: 0.2,
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 5),
         Text(
           widget.subtitle,
           textAlign: TextAlign.center,
@@ -213,6 +218,188 @@ class _ArcRingPainter extends CustomPainter {
     return oldDelegate.color != color ||
         oldDelegate.strokeWidth != strokeWidth ||
         oldDelegate.sweepRadians != sweepRadians;
+  }
+}
+
+/// Host transisi halaman dengan loading spinner berputar singkat setiap kali berganti halaman/tab.
+class PageSwitchLoadingHost extends StatefulWidget {
+  final int currentIndex;
+  final List<String> pageTitles;
+  final Widget child;
+  final Duration loaderDuration;
+
+  const PageSwitchLoadingHost({
+    super.key,
+    required this.currentIndex,
+    required this.pageTitles,
+    required this.child,
+    this.loaderDuration = const Duration(milliseconds: 220),
+  });
+
+  @override
+  State<PageSwitchLoadingHost> createState() => _PageSwitchLoadingHostState();
+}
+
+class _PageSwitchLoadingHostState extends State<PageSwitchLoadingHost> {
+  bool _isSwitching = false;
+  Timer? _timer;
+
+  @override
+  void didUpdateWidget(covariant PageSwitchLoadingHost oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentIndex != widget.currentIndex) {
+      _timer?.cancel();
+      setState(() => _isSwitching = true);
+      _timer = Timer(widget.loaderDuration, () {
+        if (mounted) {
+          setState(() => _isSwitching = false);
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final maxIdx = widget.pageTitles.isEmpty ? 0 : widget.pageTitles.length - 1;
+    final idx = widget.currentIndex.clamp(0, maxIdx).toInt();
+    final title = widget.pageTitles.isNotEmpty ? widget.pageTitles[idx] : 'Halaman';
+
+    return Stack(
+      children: [
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 300),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, anim) {
+            return FadeTransition(
+              opacity: anim,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 0.025),
+                  end: Offset.zero,
+                ).animate(anim),
+                child: child,
+              ),
+            );
+          },
+          child: KeyedSubtree(
+            key: ValueKey<int>(widget.currentIndex),
+            child: widget.child,
+          ),
+        ),
+        Positioned.fill(
+          child: IgnorePointer(
+            ignoring: !_isSwitching,
+            child: AnimatedOpacity(
+              opacity: _isSwitching ? 1.0 : 0.0,
+              duration: const Duration(milliseconds: 160),
+              curve: Curves.easeOutCubic,
+              child: _isSwitching
+                  ? Container(
+                      color: AppConstants.navyDeep.withValues(alpha: 0.72),
+                      alignment: Alignment.center,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 28,
+                          vertical: 22,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(24),
+                          color: AppConstants.navyPrimary.withValues(alpha: 0.94),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.2),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.32),
+                              blurRadius: 24,
+                              offset: const Offset(0, 10),
+                            ),
+                          ],
+                        ),
+                        child: SpinningSinerGoLoader(
+                          title: 'Membuka $title...',
+                          subtitle: 'Menyiapkan tampilan & animasi',
+                          size: 86,
+                          darkBackground: true,
+                        ),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Titik indikator status Live yang berdenyut halus.
+class AnimatedPulseDot extends StatefulWidget {
+  final Color color;
+  final double size;
+
+  const AnimatedPulseDot({
+    super.key,
+    this.color = const Color(0xFF22C55E),
+    this.size = 8,
+  });
+
+  @override
+  State<AnimatedPulseDot> createState() => _AnimatedPulseDotState();
+}
+
+class _AnimatedPulseDotState extends State<AnimatedPulseDot>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (_, _) {
+        final scale = 0.88 + (_ctrl.value * 0.26);
+        return Transform.scale(
+          scale: scale,
+          child: Container(
+            width: widget.size,
+            height: widget.size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: widget.color,
+              boxShadow: [
+                BoxShadow(
+                  color: widget.color.withValues(alpha: 0.48),
+                  blurRadius: 6 + (_ctrl.value * 4),
+                  spreadRadius: 1,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 }
 
@@ -333,7 +520,7 @@ class _AnimatedPressButtonState extends State<AnimatedPressButton> {
   }
 }
 
-/// Animasi masuk halus (fade + slide ringan) saat card/halaman tampil.
+/// Animasi masuk halus (fade + slide + scale ringan) saat card/halaman tampil.
 class AnimatedEntrance extends StatefulWidget {
   final Widget child;
   final Duration delay;
@@ -353,24 +540,29 @@ class _AnimatedEntranceState extends State<AnimatedEntrance>
   late final AnimationController _ctrl;
   late final Animation<double> _opacity;
   late final Animation<Offset> _offset;
+  late final Animation<double> _scale;
+  Timer? _delayTimer;
 
   @override
   void initState() {
     super.initState();
     _ctrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 340),
+      duration: const Duration(milliseconds: 380),
     );
     _opacity = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
     _offset = Tween<Offset>(
       begin: const Offset(0, 0.04),
       end: Offset.zero,
     ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic));
+    _scale = Tween<double>(begin: 0.98, end: 1.0).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic),
+    );
 
     if (widget.delay == Duration.zero) {
       _ctrl.forward();
     } else {
-      Future.delayed(widget.delay, () {
+      _delayTimer = Timer(widget.delay, () {
         if (mounted) _ctrl.forward();
       });
     }
@@ -378,6 +570,7 @@ class _AnimatedEntranceState extends State<AnimatedEntrance>
 
   @override
   void dispose() {
+    _delayTimer?.cancel();
     _ctrl.dispose();
     super.dispose();
   }
@@ -388,7 +581,10 @@ class _AnimatedEntranceState extends State<AnimatedEntrance>
       opacity: _opacity,
       child: SlideTransition(
         position: _offset,
-        child: widget.child,
+        child: ScaleTransition(
+          scale: _scale,
+          child: widget.child,
+        ),
       ),
     );
   }
