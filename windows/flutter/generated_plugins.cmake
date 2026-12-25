@@ -3,7 +3,7 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
-  file_selector_windows
+  camera_windows
   geolocator_windows
   printing
   url_launcher_windows

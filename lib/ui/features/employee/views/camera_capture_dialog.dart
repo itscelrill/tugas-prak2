@@ -80,7 +80,7 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
       setState(() {
         _isInitializing = false;
         _cameraError =
-            'Kamera live tidak terdeteksi langsung di platform ini. Gunakan tombol "Ambil via Kamera Perangkat" di bawah.';
+            'Kamera live tidak terdeteksi pada perangkat ini. Pengambilan foto dari album/galeri dinonaktifkan — pastikan kamera aktif lalu coba lagi.';
       });
       return;
     }
@@ -118,7 +118,7 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
       setState(() {
         _isInitializing = false;
         _cameraError =
-            'Akses kamera live gagal atau ditolak ($e). Pastikan izin kamera browser/HP aktif atau gunakan Kamera Perangkat.';
+            'Izin kamera live ditolak atau gagal dibuka ($e). Aktifkan izin kamera pada perangkat/browser (ambil dari album dinonaktifkan).';
       });
     }
   }
@@ -142,32 +142,7 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _cameraError = 'Gagal mengambil foto dari kamera: $e');
-    } finally {
-      if (mounted) setState(() => _isTakingPhoto = false);
-    }
-  }
-
-  Future<void> _captureFromDeviceCamera() async {
-    if (_isTakingPhoto) return;
-    setState(() {
-      _isTakingPhoto = true;
-      _cameraError = null;
-    });
-    try {
-      final dataUrl = await widget.cameraService.captureSelfieDataUrl();
-      if (!mounted) return;
-      if (dataUrl == null) {
-        setState(() {
-          _cameraError =
-              'Tidak ada foto yang diambil dari kamera perangkat. Foto wajib diambil untuk absen.';
-        });
-        return;
-      }
-      setState(() {
-        _capturedDataUrl = dataUrl;
-        _capturedBytes = CameraService.decodeDataUrl(dataUrl);
-      });
+      setState(() => _cameraError = 'Gagal mengambil foto live dari kamera: $e');
     } finally {
       if (mounted) setState(() => _isTakingPhoto = false);
     }
@@ -179,7 +154,7 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
       _capturedBytes = null;
       _cameraError = null;
     });
-    if (_controller == null && _cameras.isNotEmpty) {
+    if (_controller == null) {
       _initLiveCamera(forceIndex: _selectedCameraIndex);
     }
   }
@@ -211,7 +186,7 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: const Icon(
-                        Icons.camera_alt_rounded,
+                        Icons.videocam_rounded,
                         color: AppConstants.goldBright,
                         size: 20,
                       ),
@@ -221,16 +196,16 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            'Mode Kamera Absensi',
-                            style: const TextStyle(
+                          const Text(
+                            'Mode Kamera Live Absensi',
+                            style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w800,
                               color: AppConstants.navyPrimary,
                             ),
                           ),
                           Text(
-                            'Wajib swafoto untuk ${widget.actionLabel}',
+                            'Wajib foto live untuk ${widget.actionLabel} (tanpa galeri)',
                             style: const TextStyle(
                               fontSize: 12,
                               color: AppConstants.textMuted,
@@ -267,7 +242,7 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
                                 ),
                                 SizedBox(height: 10),
                                 Text(
-                                  'Menghubungkan ke kamera...',
+                                  'Mengaktifkan kamera live...',
                                   style: TextStyle(color: Colors.white70, fontSize: 12),
                                 ),
                               ],
@@ -290,7 +265,7 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
                                   const SizedBox(height: 10),
                                   Text(
                                     _cameraError ??
-                                        'Kamera live belum aktif. Gunakan kamera perangkat untuk mengambil foto.',
+                                        'Kamera live belum aktif. Berikan izin akses kamera untuk melanjutkan.',
                                     textAlign: TextAlign.center,
                                     style: const TextStyle(
                                       color: Colors.white70,
@@ -339,7 +314,7 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
                                   ),
                                   SizedBox(width: 5),
                                   Text(
-                                    'Kamera Aktif',
+                                    'Kamera Live Aktif',
                                     style: TextStyle(
                                       color: Colors.white,
                                       fontSize: 11,
@@ -383,7 +358,7 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
                                 borderRadius: BorderRadius.circular(999),
                               ),
                               child: const Text(
-                                'Foto Tersimpan',
+                                'Foto Live Siap',
                                 style: TextStyle(
                                   color: Colors.white,
                                   fontSize: 11,
@@ -443,16 +418,16 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
                       icon: const Icon(Icons.camera_rounded),
                       label: Text(
                         _isTakingPhoto
-                            ? 'Mengambil Foto...'
-                            : 'Ambil Foto Kamera Sekarang',
+                            ? 'Mengambil Foto Live...'
+                            : 'Ambil Foto Live Sekarang',
                       ),
+                    )
+                  else
+                    OutlinedButton.icon(
+                      onPressed: _isInitializing ? null : () => _initLiveCamera(),
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text('Coba Aktifkan Kamera Live'),
                     ),
-                  if (hasPreview) const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    onPressed: _isTakingPhoto ? null : _captureFromDeviceCamera,
-                    icon: const Icon(Icons.photo_camera_front_outlined),
-                    label: const Text('Ambil via Kamera Perangkat'),
-                  ),
                   const SizedBox(height: 6),
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(null),

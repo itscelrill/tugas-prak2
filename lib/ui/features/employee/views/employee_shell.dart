@@ -371,8 +371,8 @@ class _EmployeeHomeTabState extends State<_EmployeeHomeTab> {
                               children: [
                                 Text(
                                   previewBytes != null
-                                      ? 'Foto Kamera Siap Dikirim'
-                                      : 'Mode Kamera Wajib (Absen Masuk & Keluar)',
+                                      ? 'Foto Kamera Live Siap Dikirim'
+                                      : 'Mode Kamera Live Wajib (Tanpa Album)',
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 12,
@@ -401,8 +401,8 @@ class _EmployeeHomeTabState extends State<_EmployeeHomeTab> {
                               ),
                             ),
                             onPressed: vm.isBusy ? null : _openCameraOnly,
-                            icon: const Icon(Icons.camera_alt_outlined, size: 16),
-                            label: Text(previewBytes != null ? 'Ulangi' : 'Buka Kamera'),
+                            icon: const Icon(Icons.videocam_outlined, size: 16),
+                            label: Text(previewBytes != null ? 'Ulangi' : 'Kamera Live'),
                           ),
                         ],
                       ),

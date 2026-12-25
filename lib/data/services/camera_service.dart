@@ -1,36 +1,15 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:camera/camera.dart';
-import 'package:image_picker/image_picker.dart';
 
 class CameraService {
-  final ImagePicker _picker = ImagePicker();
-
-  /// Mendeteksi daftar kamera yang tersedia pada perangkat (Android / Web / iOS).
-  /// Mengembalikan list kosong jika platform tidak mendukung atau izin ditolak.
+  /// Mendeteksi daftar kamera live yang tersedia pada perangkat (Android / Web / Windows / iOS).
+  /// Mengembalikan list kosong jika platform tidak mendukung, kamera tidak ada, atau izin ditolak.
   Future<List<CameraDescription>> getAvailableCameras() async {
     try {
       return await availableCameras();
     } catch (_) {
       return const [];
-    }
-  }
-
-  /// Mengambil swafoto menggunakan aplikasi kamera bawaan perangkat (strictly Camera, bukan galeri).
-  Future<String?> captureSelfieDataUrl() async {
-    try {
-      final file = await _picker.pickImage(
-        source: ImageSource.camera,
-        preferredCameraDevice: CameraDevice.front,
-        maxWidth: 640,
-        imageQuality: 65,
-      );
-      if (file == null) return null;
-      final bytes = await file.readAsBytes();
-      if (bytes.isEmpty) return null;
-      return encodeJpegDataUrl(bytes);
-    } catch (_) {
-      return null;
     }
   }
 

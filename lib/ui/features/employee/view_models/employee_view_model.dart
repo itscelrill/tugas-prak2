@@ -43,6 +43,9 @@ class EmployeeViewModel extends ChangeNotifier {
   String? _lastCapturedPhoto;
   String? get lastCapturedPhoto => _lastCapturedPhoto;
 
+  bool _isCapturedFromLiveCamera = false;
+  bool get isCapturedFromLiveCamera => _isCapturedFromLiveCamera;
+
   String _gpsNote = 'Lokasi default: Bank Mandiri Taspen KCP Cibinong';
   String get gpsNote => _gpsNote;
 
@@ -129,30 +132,25 @@ class EmployeeViewModel extends ChangeNotifier {
     }
   }
 
-  Future<void> captureSelfie() async {
-    final dataUrl = await _camera.captureSelfieDataUrl();
-    if (dataUrl != null) {
-      setCapturedPhoto(dataUrl);
-    }
-  }
-
-  void setCapturedPhoto(String dataUrl) {
-    if (dataUrl.trim().isEmpty) return;
+  void setCapturedPhoto(String dataUrl, {bool fromLiveCamera = true}) {
+    if (dataUrl.trim().isEmpty || !fromLiveCamera) return;
     _lastCapturedPhoto = dataUrl;
-    _statusMessage = 'Foto kamera berhasil diambil dan siap untuk presensi.';
+    _isCapturedFromLiveCamera = true;
+    _statusMessage = 'Foto kamera live berhasil diambil dan siap untuk presensi.';
     _statusIsError = false;
     notifyListeners();
   }
 
   void reportCameraCancelled(String actionLabel) {
     _statusMessage =
-        '$actionLabel dibatalkan karena foto kamera wajib diambil terlebih dahulu.';
+        '$actionLabel dibatalkan. Presensi wajib mengambil foto kamera secara live (tanpa album/galeri).';
     _statusIsError = true;
     notifyListeners();
   }
 
   void clearSelfie() {
     _lastCapturedPhoto = null;
+    _isCapturedFromLiveCamera = false;
     notifyListeners();
   }
 
@@ -167,9 +165,9 @@ class EmployeeViewModel extends ChangeNotifier {
 
     try {
       final photo = _lastCapturedPhoto?.trim() ?? '';
-      if (photo.isEmpty) {
+      if (photo.isEmpty || !_isCapturedFromLiveCamera) {
         throw Exception(
-          'Mode Kamera Wajib: Ambil foto wajah lewat kamera terlebih dahulu sebelum Absen Masuk atau Absen Keluar.',
+          'Mode Kamera Live Wajib: Ambil foto wajah langsung melalui kamera live (tidak diperbolehkan dari album/galeri).',
         );
       }
 
@@ -267,6 +265,7 @@ class EmployeeViewModel extends ChangeNotifier {
 
       await _repo.saveAttendance(nextRecord);
       _lastCapturedPhoto = null;
+      _isCapturedFromLiveCamera = false;
       _statusMessage = successText;
       _statusIsError = false;
     } catch (e) {
