@@ -13,6 +13,7 @@ import 'package:sinergo_absensi/data/services/api_service.dart';
 import 'package:sinergo_absensi/data/services/camera_service.dart';
 import 'package:sinergo_absensi/data/services/local_storage_service.dart';
 import 'package:sinergo_absensi/data/services/location_service.dart';
+import 'package:sinergo_absensi/ui/core/widgets/animated_widgets.dart';
 import 'package:sinergo_absensi/ui/features/admin/view_models/admin_view_model.dart';
 import 'package:sinergo_absensi/ui/features/admin/views/admin_shell.dart';
 import 'package:sinergo_absensi/ui/features/auth/view_models/auth_view_model.dart';
@@ -253,6 +254,27 @@ void main() {
     expect(vm.statusMessage, contains('sudah melakukan Absen Pulang'));
   });
 
+  testWidgets('SpinningSinerGoLoader spins cleanly across animation frames', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: const Scaffold(
+          backgroundColor: Color(0xFF092F59),
+          body: Center(
+            child: SpinningSinerGoLoader(
+              title: 'Memuat...',
+              subtitle: 'Sinkronisasi',
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Memuat...'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(Transform), findsWidgets);
+  });
+
   testWidgets('LoginScreen renders SinerGo branding and toggles registration mode without overflow', (tester) async {
     final repo = AttendanceRepository(
       apiService: ApiService(),
@@ -303,8 +325,11 @@ void main() {
         home: EmployeeShell(viewModel: empVm, authViewModel: authVm),
       ),
     );
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Halo, Calvin Emerson Leonardi'), findsOneWidget);
-    expect(find.text('Mode Kamera Live Wajib (Tanpa Album)'), findsOneWidget);
+    // Kamera tidak muncul terus-menerus di halaman utama, hanya muncul saat menekan tombol absen
+    expect(find.text('Mode Kamera Live Wajib (Tanpa Album)'), findsNothing);
+    expect(find.text('Kamera Live'), findsNothing);
     expect(find.text('Absen Masuk'), findsOneWidget);
 
     // Wajib mode kamera live: recordAttendance menolak jika foto kamera belum diambil atau bukan dari kamera live
@@ -328,16 +353,47 @@ void main() {
     await tester.pump();
     await tester.tap(checkInBtn);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 350));
     expect(find.text('Mode Kamera Live Absensi'), findsOneWidget);
     expect(find.text('Wajib foto live untuk Absen Masuk (tanpa galeri)'), findsOneWidget);
     expect(find.text('Ambil via Kamera Perangkat'), findsNothing);
 
     await tester.tap(find.text('Batal'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 350));
     expect(empVm.statusIsError, isTrue);
     expect(empVm.statusMessage, contains('tanpa album/galeri'));
+
+    // Uji kontras tombol saat Sudah Masuk & Sudah Pulang (tidak gelap)
+    final today = DateTimeUtils.toIsoDate(DateTimeUtils.nowWib());
+    final doneRepo = _StubRepo(
+      initialAttendance: [
+        AttendanceRecord(
+          id: 'att-done',
+          userId: empUser.id,
+          name: empUser.fullName,
+          date: today,
+          checkIn: '22.04',
+          checkOut: '22.34',
+        ),
+      ],
+    );
+    final doneVm = EmployeeViewModel(
+      repository: doneRepo,
+      locationService: LocationService(),
+      cameraService: CameraService(),
+      currentUser: empUser,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: EmployeeShell(viewModel: doneVm, authViewModel: authVm),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Sudah Masuk (22.04)'), findsOneWidget);
+    expect(find.text('Lembur Terkunci (Sudah Pulang)'), findsOneWidget);
+    expect(find.text('Sudah Pulang (22.34)'), findsOneWidget);
 
     const adminUser = UserAccount(
       id: '842b1e4f-a798-4c3f-b728-b85cbb844025',

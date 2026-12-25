@@ -4,6 +4,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/utils/date_time_utils.dart';
 import '../../../../data/models/branch_policy.dart';
 import '../../../../data/models/user_account.dart';
+import '../../../core/widgets/animated_widgets.dart';
 import '../../../core/widgets/sinergo_widgets.dart';
 import '../../auth/view_models/auth_view_model.dart';
 import '../../employee/views/employee_shell.dart';
@@ -156,9 +157,32 @@ class _AdminShellState extends State<AdminShell> {
                         ),
                       ),
                     Expanded(
-                      child: IndexedStack(
-                        index: _selectedIndex,
-                        children: pages,
+                      child: Stack(
+                        children: [
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 260),
+                            switchInCurve: Curves.easeOutCubic,
+                            switchOutCurve: Curves.easeInCubic,
+                            child: KeyedSubtree(
+                              key: ValueKey<int>(_selectedIndex),
+                              child: pages[_selectedIndex],
+                            ),
+                          ),
+                          if (vm.isBusy)
+                            Positioned.fill(
+                              child: ColoredBox(
+                                color: Colors.black.withValues(alpha: 0.42),
+                                child: const Center(
+                                  child: SpinningSinerGoLoader(
+                                    title: 'Memperbarui Data...',
+                                    subtitle: 'Menyinkronkan portal admin ke MySQL',
+                                    size: 98,
+                                    darkBackground: true,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ],

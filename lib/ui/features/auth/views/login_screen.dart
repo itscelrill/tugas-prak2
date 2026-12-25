@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../core/widgets/animated_widgets.dart';
 import '../../../core/widgets/sinergo_widgets.dart';
 import '../view_models/auth_view_model.dart';
 
@@ -244,152 +245,155 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 14),
                     ],
-                    if (!_isRegisterMode) ...[
-                      Form(
-                        key: _loginFormKey,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            TextFormField(
-                              controller: _identifierCtrl,
-                              decoration: const InputDecoration(
-                                labelText: 'Email, NIP, atau Username',
-                                prefixIcon: Icon(Icons.person_outline_rounded),
-                              ),
-                              validator: (v) =>
-                                  (v == null || v.trim().isEmpty) ? 'Wajib diisi' : null,
-                            ),
-                            const SizedBox(height: 12),
-                            TextFormField(
-                              controller: _passwordCtrl,
-                              obscureText: _obscurePassword,
-                              decoration: InputDecoration(
-                                labelText: 'Kata Sandi',
-                                prefixIcon: const Icon(Icons.lock_outline_rounded),
-                                suffixIcon: IconButton(
-                                  onPressed: () =>
-                                      setState(() => _obscurePassword = !_obscurePassword),
-                                  icon: Icon(
-                                    _obscurePassword
-                                        ? Icons.visibility_outlined
-                                        : Icons.visibility_off_outlined,
-                                  ),
-                                ),
-                              ),
-                              validator: (v) =>
-                                  (v == null || v.isEmpty) ? 'Kata sandi wajib diisi' : null,
-                              onFieldSubmitted: (_) => _submitLogin(vm),
-                            ),
-                            const SizedBox(height: 16),
-                            ElevatedButton(
-                              onPressed: vm.isBusy ? null : () => _submitLogin(vm),
-                              child: vm.isBusy
-                                  ? const SizedBox(
-                                      height: 18,
-                                      width: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                  : const Text('Masuk Sekarang'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ] else ...[
-                      Form(
-                        key: _regFormKey,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            TextFormField(
-                              controller: _regNameCtrl,
-                              decoration: const InputDecoration(labelText: 'Nama Lengkap'),
-                              validator: (v) =>
-                                  (v == null || v.trim().isEmpty) ? 'Wajib diisi' : null,
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextFormField(
-                                    controller: _regNipCtrl,
-                                    decoration: const InputDecoration(labelText: 'NIP (opsional)'),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: TextFormField(
-                                    controller: _regUsernameCtrl,
-                                    decoration: const InputDecoration(labelText: 'Username'),
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 280),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      child: !_isRegisterMode
+                          ? Form(
+                              key: _loginFormKey,
+                              child: Column(
+                                key: const ValueKey('login-form'),
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  TextFormField(
+                                    controller: _identifierCtrl,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Email, NIP, atau Username',
+                                      prefixIcon: Icon(Icons.person_outline_rounded),
+                                    ),
                                     validator: (v) =>
-                                        (v == null || v.trim().isEmpty) ? 'Wajib' : null,
+                                        (v == null || v.trim().isEmpty) ? 'Wajib diisi' : null,
                                   ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            TextFormField(
-                              controller: _regEmailCtrl,
-                              keyboardType: TextInputType.emailAddress,
-                              decoration: const InputDecoration(labelText: 'Email Aktif'),
-                              validator: (v) =>
-                                  (v == null || !v.contains('@')) ? 'Email tidak valid' : null,
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextFormField(
-                                    controller: _regPhoneCtrl,
-                                    keyboardType: TextInputType.phone,
-                                    decoration: const InputDecoration(labelText: 'No. WhatsApp'),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: TextFormField(
-                                    controller: _regJobCtrl,
-                                    decoration: const InputDecoration(labelText: 'Jabatan'),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            TextFormField(
-                              controller: _regDomicileCtrl,
-                              decoration: const InputDecoration(labelText: 'Domisili'),
-                            ),
-                            const SizedBox(height: 10),
-                            TextFormField(
-                              controller: _regPasswordCtrl,
-                              obscureText: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Kata Sandi (min. 6 karakter)',
-                              ),
-                              validator: (v) => (v == null || v.length < 6)
-                                  ? 'Minimal 6 karakter'
-                                  : null,
-                            ),
-                            const SizedBox(height: 14),
-                            ElevatedButton(
-                              onPressed: vm.isBusy ? null : () => _submitRegister(vm),
-                              child: vm.isBusy
-                                  ? const SizedBox(
-                                      height: 18,
-                                      width: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
+                                  const SizedBox(height: 12),
+                                  TextFormField(
+                                    controller: _passwordCtrl,
+                                    obscureText: _obscurePassword,
+                                    decoration: InputDecoration(
+                                      labelText: 'Kata Sandi',
+                                      prefixIcon: const Icon(Icons.lock_outline_rounded),
+                                      suffixIcon: IconButton(
+                                        onPressed: () => setState(
+                                          () => _obscurePassword = !_obscurePassword,
+                                        ),
+                                        icon: Icon(
+                                          _obscurePassword
+                                              ? Icons.visibility_outlined
+                                              : Icons.visibility_off_outlined,
+                                        ),
                                       ),
-                                    )
-                                  : const Text('Daftar & Masuk'),
+                                    ),
+                                    validator: (v) =>
+                                        (v == null || v.isEmpty) ? 'Kata sandi wajib diisi' : null,
+                                    onFieldSubmitted: (_) => _submitLogin(vm),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  AnimatedPressButton(
+                                    isLoading: vm.isBusy,
+                                    onPressed: vm.isBusy ? null : () => _submitLogin(vm),
+                                    backgroundColor: AppConstants.navyBlue,
+                                    foregroundColor: Colors.white,
+                                    disabledBackgroundColor: AppConstants.navyLight,
+                                    disabledForegroundColor: Colors.white70,
+                                    icon: const Icon(Icons.login_rounded),
+                                    label: const Text('Masuk Sekarang'),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : Form(
+                              key: _regFormKey,
+                              child: Column(
+                                key: const ValueKey('reg-form'),
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  TextFormField(
+                                    controller: _regNameCtrl,
+                                    decoration: const InputDecoration(labelText: 'Nama Lengkap'),
+                                    validator: (v) =>
+                                        (v == null || v.trim().isEmpty) ? 'Wajib diisi' : null,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: TextFormField(
+                                          controller: _regNipCtrl,
+                                          decoration:
+                                              const InputDecoration(labelText: 'NIP (opsional)'),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: TextFormField(
+                                          controller: _regUsernameCtrl,
+                                          decoration:
+                                              const InputDecoration(labelText: 'Username'),
+                                          validator: (v) =>
+                                              (v == null || v.trim().isEmpty) ? 'Wajib' : null,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  TextFormField(
+                                    controller: _regEmailCtrl,
+                                    keyboardType: TextInputType.emailAddress,
+                                    decoration: const InputDecoration(labelText: 'Email Aktif'),
+                                    validator: (v) =>
+                                        (v == null || !v.contains('@')) ? 'Email tidak valid' : null,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: TextFormField(
+                                          controller: _regPhoneCtrl,
+                                          keyboardType: TextInputType.phone,
+                                          decoration:
+                                              const InputDecoration(labelText: 'No. WhatsApp'),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: TextFormField(
+                                          controller: _regJobCtrl,
+                                          decoration: const InputDecoration(labelText: 'Jabatan'),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  TextFormField(
+                                    controller: _regDomicileCtrl,
+                                    decoration: const InputDecoration(labelText: 'Domisili'),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  TextFormField(
+                                    controller: _regPasswordCtrl,
+                                    obscureText: true,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Kata Sandi (min. 6 karakter)',
+                                    ),
+                                    validator: (v) => (v == null || v.length < 6)
+                                        ? 'Minimal 6 karakter'
+                                        : null,
+                                  ),
+                                  const SizedBox(height: 14),
+                                  AnimatedPressButton(
+                                    isLoading: vm.isBusy,
+                                    onPressed: vm.isBusy ? null : () => _submitRegister(vm),
+                                    backgroundColor: AppConstants.navyBlue,
+                                    foregroundColor: Colors.white,
+                                    disabledBackgroundColor: AppConstants.navyLight,
+                                    disabledForegroundColor: Colors.white70,
+                                    icon: const Icon(Icons.person_add_alt_1_rounded),
+                                    label: const Text('Daftar & Masuk'),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ],
-                        ),
-                      ),
-                    ],
+                    ),
                     const SizedBox(height: 12),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,

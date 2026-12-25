@@ -1,23 +1,12 @@
 <!DOCTYPE html>
-<html>
+<html lang="id">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#092f59">
   <meta name="description" content="SinerGo — Sistem Absensi Karyawan Bank Mandiri Taspen KCP Cibinong.">
 
   <!-- iOS meta tags & icons -->
@@ -27,20 +16,237 @@
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png"/>
+  <link rel="icon" type="image/png" href="favicon.png">
 
   <title>SinerGo — Absensi Karyawan Bank Mandiri Taspen</title>
   <link rel="manifest" href="manifest.json">
+
+  <style>
+    @property --arc-start {
+      syntax: "<angle>";
+      inherits: false;
+      initial-value: 0deg;
+    }
+    @property --arc-end {
+      syntax: "<angle>";
+      inherits: false;
+      initial-value: 158deg;
+    }
+    @property --progress-dash-animation {
+      syntax: "*";
+      inherits: false;
+      initial-value: , sinergo-dash 2.6s ease-in-out infinite;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: #071f40;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    .sinergo-preloader {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle at 20% 15%, rgba(255, 196, 0, 0.16), transparent 45%),
+                  linear-gradient(150deg, #071f40 0%, #092f59 55%, #003d79 100%);
+      color: #ffffff;
+      opacity: 1;
+      transition: opacity 0.35s ease-out, display 0.35s ease-out;
+      transition-behavior: allow-discrete;
+    }
+
+    .sinergo-preloader.is-hidden {
+      opacity: 0;
+      display: none;
+      pointer-events: none;
+    }
+
+    .sinergo-loader-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .sinergo-ring-box {
+      position: relative;
+      width: 96px;
+      height: 96px;
+      display: grid;
+      place-items: center;
+    }
+
+    progress.sinergo-spinner:indeterminate::-webkit-progress-bar,
+    progress.sinergo-spinner:indeterminate::-webkit-progress-value,
+    progress.sinergo-spinner:indeterminate::-moz-progress-bar,
+    progress.sinergo-spinner:indeterminate::slider-fill {
+      display: none;
+      background: none;
+    }
+
+    progress.sinergo-spinner:indeterminate {
+      --_from: calc(90deg + var(--arc-start, 0deg));
+      --_to: calc(90deg + var(--arc-end, 158deg));
+      --size: 92px;
+      --thickness: 5px;
+      --spinner-color: #ffc400;
+      --track-color: rgba(255, 255, 255, 0.15);
+      --_used-duration: 1.25s;
+
+      width: var(--size);
+      height: var(--size);
+      border-radius: 50%;
+      appearance: none;
+      border: 0;
+      background: conic-gradient(
+          from var(--_from),
+          var(--spinner-color) calc(var(--_to) - var(--_from)),
+          transparent 0
+        )
+        var(--track-color);
+      animation:
+        sinergo-spin var(--_used-duration) linear infinite
+        var(--progress-dash-animation, );
+
+      @supports (background-clip: border-area) {
+        background-clip: border-area;
+        border: var(--thickness) solid transparent;
+        background-origin: border-box;
+      }
+
+      @supports not (background-clip: border-area) {
+        --clip-boundary: calc(100% - var(--thickness));
+        -webkit-mask-image: radial-gradient(
+          farthest-side,
+          transparent var(--clip-boundary),
+          #000 var(--clip-boundary)
+        );
+        mask-image: radial-gradient(
+          farthest-side,
+          transparent var(--clip-boundary),
+          #000 var(--clip-boundary)
+        );
+      }
+
+      @media (forced-colors: active) {
+        forced-color-adjust: none;
+        --spinner-color: CanvasText;
+        --track-color: Canvas;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        --_used-duration: 6s;
+        --progress-dash-animation: ;
+        --arc-end: 158deg;
+      }
+    }
+
+    .sinergo-inner-ring {
+      position: absolute;
+      width: 66px;
+      height: 66px;
+      border-radius: 50%;
+      border: 3px solid rgba(56, 189, 248, 0.22);
+      border-top-color: #38bdf8;
+      animation: sinergo-spin-rev 1.8s linear infinite;
+
+      @media (prefers-reduced-motion: reduce) {
+        animation-duration: 6s;
+      }
+    }
+
+    .sinergo-core-dot {
+      position: absolute;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: #ffffff;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+    }
+
+    .sinergo-core-dot img {
+      width: 28px;
+      height: 28px;
+      object-fit: contain;
+      border-radius: 6px;
+    }
+
+    .sinergo-loader-title {
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      color: #ffffff;
+    }
+
+    .sinergo-loader-sub {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #ffc400;
+    }
+
+    @keyframes sinergo-spin {
+      to {
+        rotate: 1turn;
+      }
+    }
+
+    @keyframes sinergo-spin-rev {
+      to {
+        rotate: -1turn;
+      }
+    }
+
+    @keyframes sinergo-dash {
+      from {
+        --arc-start: 0deg;
+        --arc-end: 15deg;
+      }
+      50% {
+        --arc-start: 95deg;
+        --arc-end: 345deg;
+      }
+      to {
+        --arc-start: 360deg;
+        --arc-end: 375deg;
+      }
+    }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
+  <div id="sinergo-web-preloader" class="sinergo-preloader" role="status" aria-live="polite">
+    <div class="sinergo-loader-stack">
+      <div class="sinergo-ring-box">
+        <progress aria-label="Memuat aplikasi SinerGo" class="sinergo-spinner"></progress>
+        <div class="sinergo-inner-ring" aria-hidden="true"></div>
+        <div class="sinergo-core-dot" aria-hidden="true">
+          <img src="icons/Icon-192.png" alt="">
+        </div>
+      </div>
+      <div class="sinergo-loader-title">SinerGo — Bank Mandiri Taspen</div>
+      <div class="sinergo-loader-sub">Memuat aplikasi &amp; menyinkronkan MySQL...</div>
+    </div>
+  </div>
 
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <script>
+    (function () {
+      function hidePreloader() {
+        var el = document.getElementById('sinergo-web-preloader');
+        if (!el || el.classList.contains('is-hidden')) return;
+        el.classList.add('is-hidden');
+      }
+      window.addEventListener('flutter-first-frame', hidePreloader, { once: true });
+      window.setTimeout(hidePreloader, 12000);
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

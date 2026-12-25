@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/utils/date_time_utils.dart';
 import '../../../../data/models/attendance_record.dart';
-import '../../../../data/services/camera_service.dart';
+import '../../../core/widgets/animated_widgets.dart';
 import '../../../core/widgets/sinergo_widgets.dart';
 import '../../auth/view_models/auth_view_model.dart';
 import '../view_models/employee_view_model.dart';
@@ -138,9 +138,32 @@ class _EmployeeShellState extends State<EmployeeShell> {
                         ),
                       ),
                     Expanded(
-                      child: IndexedStack(
-                        index: _selectedIndex,
-                        children: pages,
+                      child: Stack(
+                        children: [
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 260),
+                            switchInCurve: Curves.easeOutCubic,
+                            switchOutCurve: Curves.easeInCubic,
+                            child: KeyedSubtree(
+                              key: ValueKey<int>(_selectedIndex),
+                              child: pages[_selectedIndex],
+                            ),
+                          ),
+                          if (vm.isBusy)
+                            Positioned.fill(
+                              child: ColoredBox(
+                                color: Colors.black.withValues(alpha: 0.42),
+                                child: const Center(
+                                  child: SpinningSinerGoLoader(
+                                    title: 'Memproses Presensi...',
+                                    subtitle: 'Menyinkronkan data ke MySQL Laragon',
+                                    size: 98,
+                                    darkBackground: true,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ],
@@ -228,16 +251,28 @@ class _EmployeeHomeTabState extends State<_EmployeeHomeTab> {
         padding: const EdgeInsets.all(16),
         children: [
           // Hero Card Presensi WIB
-          Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [AppConstants.navyDeep, AppConstants.navyBlue],
+          AnimatedEntrance(
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(22),
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    AppConstants.navyDeep,
+                    AppConstants.navyPrimary,
+                    AppConstants.navyBlue,
+                  ],
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppConstants.navyPrimary.withValues(alpha: 0.25),
+                    blurRadius: 18,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
               ),
-            ),
-            padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -332,97 +367,56 @@ class _EmployeeHomeTabState extends State<_EmployeeHomeTab> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
-                Builder(
-                  builder: (context) {
-                    final previewBytes = CameraService.decodeDataUrl(vm.lastCapturedPhoto);
-                    return Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: previewBytes != null
-                              ? AppConstants.goldBright.withValues(alpha: 0.7)
-                              : Colors.white.withValues(alpha: 0.2),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.location_on_outlined,
+                        color: AppConstants.goldBright,
+                        size: 16,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          vm.gpsNote,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: Colors.white,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
-                      child: Row(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: Container(
-                              width: 56,
-                              height: 56,
-                              color: AppConstants.navyDeep,
-                              child: previewBytes != null
-                                  ? Image.memory(previewBytes, fit: BoxFit.cover)
-                                  : const Icon(
-                                      Icons.camera_alt_rounded,
-                                      color: AppConstants.goldBright,
-                                      size: 26,
-                                    ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  previewBytes != null
-                                      ? 'Foto Kamera Live Siap Dikirim'
-                                      : 'Mode Kamera Live Wajib (Tanpa Album)',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  vm.gpsNote,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: Colors.white.withValues(alpha: 0.8),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.white,
-                              side: BorderSide(
-                                color: Colors.white.withValues(alpha: 0.4),
-                              ),
-                            ),
-                            onPressed: vm.isBusy ? null : _openCameraOnly,
-                            icon: const Icon(Icons.videocam_outlined, size: 16),
-                            label: Text(previewBytes != null ? 'Ulangi' : 'Kamera Live'),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 14),
                 Wrap(
                   spacing: 10,
                   runSpacing: 10,
                   children: [
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppConstants.goldBright,
-                        foregroundColor: AppConstants.navyDeep,
-                      ),
+                    AnimatedPressButton(
                       onPressed: (vm.isBusy || !vm.canCheckIn)
                           ? null
                           : () => _submitAction('check-in'),
-                      icon: const Icon(Icons.login_rounded),
+                      backgroundColor: AppConstants.goldBright,
+                      foregroundColor: AppConstants.navyDeep,
+                      disabledBackgroundColor: const Color(0xFFECFDF5),
+                      disabledForegroundColor: const Color(0xFF047857),
+                      disabledBorderColor: const Color(0xFF6EE7B7),
+                      icon: Icon(
+                        vm.hasCheckedIn
+                            ? Icons.check_circle_rounded
+                            : Icons.login_rounded,
+                      ),
                       label: Text(
                         vm.hasCheckedIn
                             ? 'Sudah Masuk (${today!.checkIn})'
@@ -430,19 +424,22 @@ class _EmployeeHomeTabState extends State<_EmployeeHomeTab> {
                       ),
                     ),
                     if (vm.hasCheckedIn) ...[
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppConstants.goldBright,
-                          disabledForegroundColor: Colors.white38,
-                          side: BorderSide(
-                            color: vm.canStartOvertime
-                                ? AppConstants.goldBright
-                                : Colors.white24,
-                          ),
-                        ),
+                      AnimatedPressButton(
                         onPressed: (vm.isBusy || !vm.canStartOvertime)
                             ? null
                             : () => _submitAction('overtime-in'),
+                        backgroundColor: Colors.white.withValues(alpha: 0.16),
+                        foregroundColor: AppConstants.goldBright,
+                        borderColor: AppConstants.goldBright,
+                        disabledBackgroundColor: vm.hasStartedOvertime
+                            ? const Color(0xFFFFFBEB)
+                            : Colors.white.withValues(alpha: 0.22),
+                        disabledForegroundColor: vm.hasStartedOvertime
+                            ? const Color(0xFFB45309)
+                            : Colors.white,
+                        disabledBorderColor: vm.hasStartedOvertime
+                            ? const Color(0xFFFCD34D)
+                            : Colors.white54,
                         icon: const Icon(Icons.more_time_rounded),
                         label: Text(
                           vm.hasStartedOvertime
@@ -453,19 +450,16 @@ class _EmployeeHomeTabState extends State<_EmployeeHomeTab> {
                         ),
                       ),
                       if (vm.hasStartedOvertime)
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            disabledForegroundColor: Colors.white38,
-                            side: BorderSide(
-                              color: vm.canFinishOvertime
-                                  ? Colors.white70
-                                  : Colors.white24,
-                            ),
-                          ),
+                        AnimatedPressButton(
                           onPressed: (vm.isBusy || !vm.canFinishOvertime)
                               ? null
                               : () => _submitAction('overtime-out'),
+                          backgroundColor: const Color(0xFFE0F2FE),
+                          foregroundColor: const Color(0xFF0369A1),
+                          borderColor: const Color(0xFF7DD3FC),
+                          disabledBackgroundColor: const Color(0xFFECFDF5),
+                          disabledForegroundColor: const Color(0xFF047857),
+                          disabledBorderColor: const Color(0xFF6EE7B7),
                           icon: const Icon(Icons.check_circle_outline_rounded),
                           label: Text(
                             vm.hasFinishedOvertime
@@ -474,17 +468,26 @@ class _EmployeeHomeTabState extends State<_EmployeeHomeTab> {
                           ),
                         ),
                     ],
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: AppConstants.navyPrimary,
-                        disabledBackgroundColor: Colors.white.withValues(alpha: 0.25),
-                        disabledForegroundColor: Colors.white60,
-                      ),
+                    AnimatedPressButton(
                       onPressed: (vm.isBusy || !vm.canCheckOut)
                           ? null
                           : () => _submitAction('check-out'),
-                      icon: const Icon(Icons.logout_rounded),
+                      backgroundColor: Colors.white,
+                      foregroundColor: AppConstants.navyPrimary,
+                      disabledBackgroundColor: vm.isOvertimeActive
+                          ? const Color(0xFFFFF8E1)
+                          : const Color(0xFFF1F5F9),
+                      disabledForegroundColor: vm.isOvertimeActive
+                          ? const Color(0xFFB45309)
+                          : AppConstants.navyBlue,
+                      disabledBorderColor: vm.isOvertimeActive
+                          ? const Color(0xFFFBBF24)
+                          : Colors.white,
+                      icon: Icon(
+                        vm.hasCheckedOut
+                            ? Icons.check_circle_rounded
+                            : Icons.logout_rounded,
+                      ),
                       label: Text(
                         vm.hasCheckedOut
                             ? 'Sudah Pulang (${today!.checkOut})'
@@ -501,12 +504,13 @@ class _EmployeeHomeTabState extends State<_EmployeeHomeTab> {
                     _workflowHint(vm, today),
                     style: TextStyle(
                       fontSize: 11,
-                      color: Colors.white.withValues(alpha: 0.82),
+                      color: Colors.white.withValues(alpha: 0.85),
                     ),
                   ),
                 ],
               ],
             ),
+          ),
           ),
           const SizedBox(height: 16),
 
@@ -618,34 +622,20 @@ class _EmployeeHomeTabState extends State<_EmployeeHomeTab> {
     };
   }
 
-  Future<void> _openCameraOnly() async {
+  Future<void> _submitAction(String action) async {
+    final label = _actionLabel(action);
     final captured = await CameraCaptureDialog.show(
       context,
       cameraService: widget.vm.cameraService,
-      actionLabel: 'Presensi Kamera',
-      autoSubmitOnConfirm: false,
+      actionLabel: label,
+      autoSubmitOnConfirm: true,
     );
-    if (captured != null && mounted) {
-      widget.vm.setCapturedPhoto(captured);
+    if (!mounted) return;
+    if (captured == null || captured.trim().isEmpty) {
+      widget.vm.reportCameraCancelled(label);
+      return;
     }
-  }
-
-  Future<void> _submitAction(String action) async {
-    final label = _actionLabel(action);
-    if ((widget.vm.lastCapturedPhoto ?? '').trim().isEmpty) {
-      final captured = await CameraCaptureDialog.show(
-        context,
-        cameraService: widget.vm.cameraService,
-        actionLabel: label,
-        autoSubmitOnConfirm: true,
-      );
-      if (!mounted) return;
-      if (captured == null || captured.trim().isEmpty) {
-        widget.vm.reportCameraCancelled(label);
-        return;
-      }
-      widget.vm.setCapturedPhoto(captured);
-    }
+    widget.vm.setCapturedPhoto(captured);
 
     await widget.vm.recordAttendance(actionType: action, note: _noteCtrl.text);
     if (!widget.vm.statusIsError) {

@@ -6,6 +6,7 @@ import 'data/services/api_service.dart';
 import 'data/services/camera_service.dart';
 import 'data/services/local_storage_service.dart';
 import 'data/services/location_service.dart';
+import 'ui/core/widgets/animated_widgets.dart';
 import 'ui/features/admin/view_models/admin_view_model.dart';
 import 'ui/features/admin/views/admin_shell.dart';
 import 'ui/features/auth/view_models/auth_view_model.dart';
@@ -49,35 +50,46 @@ class SinerGoApp extends StatelessWidget {
       home: ListenableBuilder(
         listenable: authViewModel,
         builder: (context, _) {
+          late final Widget child;
           if (authViewModel.isInitializing) {
-            return const _SplashLoadingView();
+            child = const _SplashLoadingView(key: ValueKey('splash'));
+          } else {
+            final user = authViewModel.currentUser;
+            if (user == null) {
+              child = LoginScreen(
+                key: const ValueKey('login'),
+                viewModel: authViewModel,
+              );
+            } else if (user.isAdminOrSupervisor) {
+              final adminVm = AdminViewModel(
+                repository: repository,
+                currentUser: user,
+              );
+              child = AdminShell(
+                key: ValueKey('admin-${user.id}'),
+                viewModel: adminVm,
+                authViewModel: authViewModel,
+              );
+            } else {
+              final empVm = EmployeeViewModel(
+                repository: repository,
+                locationService: LocationService(),
+                cameraService: CameraService(),
+                currentUser: user,
+              );
+              child = EmployeeShell(
+                key: ValueKey('emp-${user.id}'),
+                viewModel: empVm,
+                authViewModel: authViewModel,
+              );
+            }
           }
 
-          final user = authViewModel.currentUser;
-          if (user == null) {
-            return LoginScreen(viewModel: authViewModel);
-          }
-
-          if (user.isAdminOrSupervisor) {
-            final adminVm = AdminViewModel(
-              repository: repository,
-              currentUser: user,
-            );
-            return AdminShell(
-              viewModel: adminVm,
-              authViewModel: authViewModel,
-            );
-          }
-
-          final empVm = EmployeeViewModel(
-            repository: repository,
-            locationService: LocationService(),
-            cameraService: CameraService(),
-            currentUser: user,
-          );
-          return EmployeeShell(
-            viewModel: empVm,
-            authViewModel: authViewModel,
+          return AnimatedSwitcher(
+            duration: const Duration(milliseconds: 350),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            child: child,
           );
         },
       ),
@@ -86,49 +98,33 @@ class SinerGoApp extends StatelessWidget {
 }
 
 class _SplashLoadingView extends StatelessWidget {
-  const _SplashLoadingView();
+  const _SplashLoadingView({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppConstants.navyPrimary,
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Image.asset(
-              'assets/icons/app-icon-192.png',
-              width: 84,
-              height: 84,
-              errorBuilder: (_, _, _) => const Icon(
-                Icons.account_balance_rounded,
-                size: 64,
-                color: AppConstants.goldBright,
-              ),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              AppConstants.navyDeep,
+              AppConstants.navyPrimary,
+              AppConstants.navyBlue,
+            ],
+          ),
+        ),
+        child: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: SpinningSinerGoLoader(
+              title: 'SinerGo — Bank Mandiri Taspen',
+              subtitle: 'Menghubungkan ke database MySQL Laragon...',
+              size: 118,
+              darkBackground: true,
             ),
-            const SizedBox(height: 18),
-            const Text(
-              'SinerGo — Bank Mandiri Taspen',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
-                fontSize: 18,
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Menghubungkan ke MySQL Laragon...',
-              style: TextStyle(color: AppConstants.goldBright, fontSize: 12),
-            ),
-            const SizedBox(height: 18),
-            const SizedBox(
-              width: 140,
-              child: LinearProgressIndicator(
-                color: AppConstants.goldBright,
-                backgroundColor: Colors.white24,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

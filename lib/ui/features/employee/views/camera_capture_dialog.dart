@@ -22,14 +22,27 @@ class CameraCaptureDialog extends StatefulWidget {
     required String actionLabel,
     bool autoSubmitOnConfirm = true,
   }) {
-    return showDialog<String>(
+    return showGeneralDialog<String>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => CameraCaptureDialog(
+      barrierLabel: 'Mode Kamera Live Absensi',
+      barrierColor: Colors.black.withValues(alpha: 0.58),
+      transitionDuration: const Duration(milliseconds: 240),
+      pageBuilder: (_, _, _) => CameraCaptureDialog(
         cameraService: cameraService,
         actionLabel: actionLabel,
         autoSubmitOnConfirm: autoSubmitOnConfirm,
       ),
+      transitionBuilder: (_, animation, _, child) {
+        final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutBack);
+        return FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.92, end: 1.0).animate(curved),
+            child: child,
+          ),
+        );
+      },
     );
   }
 
