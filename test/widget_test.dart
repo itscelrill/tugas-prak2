@@ -180,7 +180,36 @@ void main() {
       ),
     );
     expect(find.text('Halo, Calvin Emerson Leonardi'), findsOneWidget);
+    expect(find.text('Mode Kamera Wajib (Absen Masuk & Keluar)'), findsOneWidget);
     expect(find.text('Absen Masuk'), findsOneWidget);
+
+    // Wajib mode kamera: recordAttendance menolak jika foto kamera belum diambil
+    await empVm.recordAttendance(actionType: 'check-in', note: 'test');
+    expect(empVm.statusIsError, isTrue);
+    expect(empVm.statusMessage, contains('Mode Kamera Wajib'));
+
+    await empVm.recordAttendance(actionType: 'check-out', note: 'test');
+    expect(empVm.statusIsError, isTrue);
+    expect(empVm.statusMessage, contains('Mode Kamera Wajib'));
+
+    // Rebuild tree agar banner error ter-render sebelum scroll, lalu scroll dan tekan Absen Masuk
+    await tester.pump();
+    final checkInBtn = find.text('Absen Masuk');
+    await tester.drag(find.byType(ListView).first, const Offset(0, -180));
+    await tester.pump();
+    await tester.ensureVisible(checkInBtn);
+    await tester.pump();
+    await tester.tap(checkInBtn);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Mode Kamera Absensi'), findsOneWidget);
+    expect(find.text('Wajib swafoto untuk Absen Masuk'), findsOneWidget);
+
+    await tester.tap(find.text('Batal'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(empVm.statusIsError, isTrue);
+    expect(empVm.statusMessage, contains('foto kamera wajib diambil'));
 
     const adminUser = UserAccount(
       id: '842b1e4f-a798-4c3f-b728-b85cbb844025',

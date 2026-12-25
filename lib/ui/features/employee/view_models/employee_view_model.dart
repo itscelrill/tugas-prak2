@@ -38,6 +38,8 @@ class EmployeeViewModel extends ChangeNotifier {
   bool _statusIsError = false;
   bool get statusIsError => _statusIsError;
 
+  CameraService get cameraService => _camera;
+
   String? _lastCapturedPhoto;
   String? get lastCapturedPhoto => _lastCapturedPhoto;
 
@@ -105,11 +107,23 @@ class EmployeeViewModel extends ChangeNotifier {
   Future<void> captureSelfie() async {
     final dataUrl = await _camera.captureSelfieDataUrl();
     if (dataUrl != null) {
-      _lastCapturedPhoto = dataUrl;
-      _statusMessage = 'Swafoto berhasil diambil dan siap dilampirkan ke presensi.';
-      _statusIsError = false;
-      notifyListeners();
+      setCapturedPhoto(dataUrl);
     }
+  }
+
+  void setCapturedPhoto(String dataUrl) {
+    if (dataUrl.trim().isEmpty) return;
+    _lastCapturedPhoto = dataUrl;
+    _statusMessage = 'Foto kamera berhasil diambil dan siap untuk presensi.';
+    _statusIsError = false;
+    notifyListeners();
+  }
+
+  void reportCameraCancelled(String actionLabel) {
+    _statusMessage =
+        '$actionLabel dibatalkan karena foto kamera wajib diambil terlebih dahulu.';
+    _statusIsError = true;
+    notifyListeners();
   }
 
   void clearSelfie() {
@@ -127,6 +141,13 @@ class EmployeeViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
+      final photo = _lastCapturedPhoto?.trim() ?? '';
+      if (photo.isEmpty) {
+        throw Exception(
+          'Mode Kamera Wajib: Ambil foto wajah lewat kamera terlebih dahulu sebelum Absen Masuk atau Absen Keluar.',
+        );
+      }
+
       final locRes = await _location.captureCurrentLocation(
         geofenceRadiusMeters: branchPolicy.geofenceRadius,
       );
@@ -154,10 +175,10 @@ class EmployeeViewModel extends ChangeNotifier {
           overtimeCheckIn: existing?.overtimeCheckIn,
           overtimeCheckOut: existing?.overtimeCheckOut,
           note: note.trim(),
-          checkInPhoto: _lastCapturedPhoto,
+          checkInPhoto: photo,
           checkInLocation: locRes.location,
         );
-        successText = 'Absen Masuk berhasil dicatat pukul $dotTime WIB ke MySQL.';
+        successText = 'Absen Masuk (Mode Kamera) berhasil dicatat pukul $dotTime WIB ke MySQL.';
       } else if (actionType == 'check-out') {
         if (existing == null || (existing.checkIn ?? '').isEmpty) {
           throw Exception('Anda belum melakukan Absen Masuk hari ini.');
@@ -167,11 +188,11 @@ class EmployeeViewModel extends ChangeNotifier {
         }
         nextRecord = existing.copyWith(
           checkOut: dotTime,
-          checkOutPhoto: _lastCapturedPhoto ?? existing.checkOutPhoto,
+          checkOutPhoto: photo,
           checkOutLocation: locRes.location,
           note: note.trim().isNotEmpty ? note.trim() : existing.note,
         );
-        successText = 'Absen Pulang berhasil dicatat pukul $dotTime WIB ke MySQL.';
+        successText = 'Absen Pulang (Mode Kamera) berhasil dicatat pukul $dotTime WIB ke MySQL.';
       } else if (actionType == 'overtime-in') {
         if (existing == null || (existing.checkOut ?? '').isEmpty) {
           throw Exception('Selesaikan Absen Pulang terlebih dahulu sebelum memulai lembur.');
@@ -181,11 +202,11 @@ class EmployeeViewModel extends ChangeNotifier {
         }
         nextRecord = existing.copyWith(
           overtimeCheckIn: dotTime,
-          overtimeCheckInPhoto: _lastCapturedPhoto,
+          overtimeCheckInPhoto: photo,
           overtimeCheckInLocation: locRes.location,
           note: note.trim().isNotEmpty ? note.trim() : existing.note,
         );
-        successText = 'Mulai Lembur dicatat pukul $dotTime WIB.';
+        successText = 'Mulai Lembur (Mode Kamera) dicatat pukul $dotTime WIB.';
       } else if (actionType == 'overtime-out') {
         if (existing == null || (existing.overtimeCheckIn ?? '').isEmpty) {
           throw Exception('Belum ada catatan Mulai Lembur hari ini.');
@@ -195,11 +216,11 @@ class EmployeeViewModel extends ChangeNotifier {
         }
         nextRecord = existing.copyWith(
           overtimeCheckOut: dotTime,
-          overtimeCheckOutPhoto: _lastCapturedPhoto,
+          overtimeCheckOutPhoto: photo,
           overtimeCheckOutLocation: locRes.location,
           note: note.trim().isNotEmpty ? note.trim() : existing.note,
         );
-        successText = 'Selesai Lembur dicatat pukul $dotTime WIB.';
+        successText = 'Selesai Lembur (Mode Kamera) dicatat pukul $dotTime WIB.';
       } else {
         throw Exception('Aksi presensi tidak dikenali.');
       }

@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/utils/date_time_utils.dart';
 import '../../../../data/models/attendance_record.dart';
+import '../../../../data/services/camera_service.dart';
 import '../../../core/widgets/sinergo_widgets.dart';
 import '../../auth/view_models/auth_view_model.dart';
 import '../view_models/employee_view_model.dart';
+import 'camera_capture_dialog.dart';
 
 class EmployeeShell extends StatefulWidget {
   const EmployeeShell({
@@ -331,30 +333,81 @@ class _EmployeeHomeTabState extends State<_EmployeeHomeTab> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
-                      ),
-                      onPressed: vm.isBusy ? null : vm.captureSelfie,
-                      icon: const Icon(Icons.camera_alt_outlined, size: 17),
-                      label: Text(vm.lastCapturedPhoto != null ? 'Swafoto Siap' : 'Swafoto'),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        vm.gpsNote,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.white.withValues(alpha: 0.8),
+                Builder(
+                  builder: (context) {
+                    final previewBytes = CameraService.decodeDataUrl(vm.lastCapturedPhoto);
+                    return Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: previewBytes != null
+                              ? AppConstants.goldBright.withValues(alpha: 0.7)
+                              : Colors.white.withValues(alpha: 0.2),
                         ),
                       ),
-                    ),
-                  ],
+                      child: Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              width: 56,
+                              height: 56,
+                              color: AppConstants.navyDeep,
+                              child: previewBytes != null
+                                  ? Image.memory(previewBytes, fit: BoxFit.cover)
+                                  : const Icon(
+                                      Icons.camera_alt_rounded,
+                                      color: AppConstants.goldBright,
+                                      size: 26,
+                                    ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  previewBytes != null
+                                      ? 'Foto Kamera Siap Dikirim'
+                                      : 'Mode Kamera Wajib (Absen Masuk & Keluar)',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  vm.gpsNote,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.white.withValues(alpha: 0.8),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.white,
+                              side: BorderSide(
+                                color: Colors.white.withValues(alpha: 0.4),
+                              ),
+                            ),
+                            onPressed: vm.isBusy ? null : _openCameraOnly,
+                            icon: const Icon(Icons.camera_alt_outlined, size: 16),
+                            label: Text(previewBytes != null ? 'Ulangi' : 'Buka Kamera'),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 14),
                 Wrap(
@@ -515,7 +568,45 @@ class _EmployeeHomeTabState extends State<_EmployeeHomeTab> {
     );
   }
 
+  String _actionLabel(String action) {
+    return switch (action) {
+      'check-in' => 'Absen Masuk',
+      'check-out' => 'Absen Pulang',
+      'overtime-in' => 'Mulai Lembur',
+      'overtime-out' => 'Selesai Lembur',
+      _ => 'Presensi',
+    };
+  }
+
+  Future<void> _openCameraOnly() async {
+    final captured = await CameraCaptureDialog.show(
+      context,
+      cameraService: widget.vm.cameraService,
+      actionLabel: 'Presensi Kamera',
+      autoSubmitOnConfirm: false,
+    );
+    if (captured != null && mounted) {
+      widget.vm.setCapturedPhoto(captured);
+    }
+  }
+
   Future<void> _submitAction(String action) async {
+    final label = _actionLabel(action);
+    if ((widget.vm.lastCapturedPhoto ?? '').trim().isEmpty) {
+      final captured = await CameraCaptureDialog.show(
+        context,
+        cameraService: widget.vm.cameraService,
+        actionLabel: label,
+        autoSubmitOnConfirm: true,
+      );
+      if (!mounted) return;
+      if (captured == null || captured.trim().isEmpty) {
+        widget.vm.reportCameraCancelled(label);
+        return;
+      }
+      widget.vm.setCapturedPhoto(captured);
+    }
+
     await widget.vm.recordAttendance(actionType: action, note: _noteCtrl.text);
     if (!widget.vm.statusIsError) {
       _noteCtrl.clear();
