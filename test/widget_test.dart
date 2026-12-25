@@ -335,6 +335,10 @@ void main() {
     expect(find.text('Mode Kamera Live Wajib (Tanpa Album)'), findsNothing);
     expect(find.text('Kamera Live'), findsNothing);
     expect(find.text('Absen Masuk'), findsOneWidget);
+    // Sebelum Absen Masuk, tombol Absen Pulang & Lembur belum muncul
+    expect(find.text('Absen Pulang'), findsNothing);
+    expect(find.text('Mulai Lembur'), findsNothing);
+    expect(find.text('Selesai Lembur'), findsNothing);
 
     // Wajib mode kamera live: recordAttendance menolak jika foto kamera belum diambil atau bukan dari kamera live
     empVm.setCapturedPhoto('data:image/jpeg;base64,fake', fromLiveCamera: false);
@@ -368,8 +372,37 @@ void main() {
     expect(empVm.statusIsError, isTrue);
     expect(empVm.statusMessage, contains('tanpa album/galeri'));
 
-    // Uji kontras tombol saat Sudah Masuk & Sudah Pulang (tidak gelap)
+    // Setelah Absen Masuk, barulah tombol Mulai Lembur dan Absen Pulang muncul
     final today = DateTimeUtils.toIsoDate(DateTimeUtils.nowWib());
+    final checkedInRepo = _StubRepo(
+      initialAttendance: [
+        AttendanceRecord(
+          id: 'att-checked-in',
+          userId: empUser.id,
+          name: empUser.fullName,
+          date: today,
+          checkIn: '07.30',
+        ),
+      ],
+    );
+    final checkedInVm = EmployeeViewModel(
+      repository: checkedInRepo,
+      locationService: LocationService(),
+      cameraService: CameraService(),
+      currentUser: empUser,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: EmployeeShell(viewModel: checkedInVm, authViewModel: authVm),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Sudah Masuk (07.30)'), findsOneWidget);
+    expect(find.text('Mulai Lembur'), findsOneWidget);
+    expect(find.text('Absen Pulang'), findsOneWidget);
+
+    // Uji kontras tombol saat Sudah Masuk & Sudah Pulang (tidak gelap)
     final doneRepo = _StubRepo(
       initialAttendance: [
         AttendanceRecord(

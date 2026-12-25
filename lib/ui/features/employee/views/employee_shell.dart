@@ -399,104 +399,109 @@ class _EmployeeHomeTabState extends State<_EmployeeHomeTab> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    AnimatedPressButton(
-                      onPressed: (vm.isBusy || !vm.canCheckIn)
-                          ? null
-                          : () => _submitAction('check-in'),
-                      backgroundColor: AppConstants.goldBright,
-                      foregroundColor: AppConstants.navyDeep,
-                      disabledBackgroundColor: const Color(0xFFECFDF5),
-                      disabledForegroundColor: const Color(0xFF047857),
-                      disabledBorderColor: const Color(0xFF6EE7B7),
-                      icon: Icon(
-                        vm.hasCheckedIn
-                            ? Icons.check_circle_rounded
-                            : Icons.login_rounded,
-                      ),
-                      label: Text(
-                        vm.hasCheckedIn
-                            ? 'Sudah Masuk (${today!.checkIn})'
-                            : 'Absen Masuk',
-                      ),
-                    ),
-                    if (vm.hasCheckedIn) ...[
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topLeft,
+                  child: Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
                       AnimatedPressButton(
-                        onPressed: (vm.isBusy || !vm.canStartOvertime)
+                        onPressed: (vm.isBusy || !vm.canCheckIn)
                             ? null
-                            : () => _submitAction('overtime-in'),
-                        backgroundColor: Colors.white.withValues(alpha: 0.16),
-                        foregroundColor: AppConstants.goldBright,
-                        borderColor: AppConstants.goldBright,
-                        disabledBackgroundColor: vm.hasStartedOvertime
-                            ? const Color(0xFFFFFBEB)
-                            : Colors.white.withValues(alpha: 0.22),
-                        disabledForegroundColor: vm.hasStartedOvertime
-                            ? const Color(0xFFB45309)
-                            : Colors.white,
-                        disabledBorderColor: vm.hasStartedOvertime
-                            ? const Color(0xFFFCD34D)
-                            : Colors.white54,
-                        icon: const Icon(Icons.more_time_rounded),
+                            : () => _submitAction('check-in'),
+                        backgroundColor: AppConstants.goldBright,
+                        foregroundColor: AppConstants.navyDeep,
+                        disabledBackgroundColor: const Color(0xFFECFDF5),
+                        disabledForegroundColor: const Color(0xFF047857),
+                        disabledBorderColor: const Color(0xFF6EE7B7),
+                        icon: Icon(
+                          vm.hasCheckedIn
+                              ? Icons.check_circle_rounded
+                              : Icons.login_rounded,
+                        ),
                         label: Text(
-                          vm.hasStartedOvertime
-                              ? 'Lembur Masuk (${today!.overtimeCheckIn})'
-                              : (vm.hasCheckedOut
-                                  ? 'Lembur Terkunci (Sudah Pulang)'
-                                  : 'Mulai Lembur'),
+                          vm.hasCheckedIn
+                              ? 'Sudah Masuk (${today!.checkIn})'
+                              : 'Absen Masuk',
                         ),
                       ),
-                      if (vm.hasStartedOvertime)
+                      if (vm.hasCheckedIn) ...[
                         AnimatedPressButton(
-                          onPressed: (vm.isBusy || !vm.canFinishOvertime)
+                          onPressed: (vm.isBusy || !vm.canStartOvertime)
                               ? null
-                              : () => _submitAction('overtime-out'),
-                          backgroundColor: const Color(0xFFE0F2FE),
-                          foregroundColor: const Color(0xFF0369A1),
-                          borderColor: const Color(0xFF7DD3FC),
-                          disabledBackgroundColor: const Color(0xFFECFDF5),
-                          disabledForegroundColor: const Color(0xFF047857),
-                          disabledBorderColor: const Color(0xFF6EE7B7),
-                          icon: const Icon(Icons.check_circle_outline_rounded),
+                              : () => _submitAction('overtime-in'),
+                          backgroundColor: Colors.white.withValues(alpha: 0.16),
+                          foregroundColor: AppConstants.goldBright,
+                          borderColor: AppConstants.goldBright,
+                          disabledBackgroundColor: vm.hasStartedOvertime
+                              ? const Color(0xFFFFFBEB)
+                              : Colors.white.withValues(alpha: 0.22),
+                          disabledForegroundColor: vm.hasStartedOvertime
+                              ? const Color(0xFFB45309)
+                              : Colors.white,
+                          disabledBorderColor: vm.hasStartedOvertime
+                              ? const Color(0xFFFCD34D)
+                              : Colors.white54,
+                          icon: const Icon(Icons.more_time_rounded),
                           label: Text(
-                            vm.hasFinishedOvertime
-                                ? 'Selesai Lembur (${today!.overtimeCheckOut})'
-                                : 'Selesai Lembur',
+                            vm.hasStartedOvertime
+                                ? 'Lembur Masuk (${today!.overtimeCheckIn})'
+                                : (vm.hasCheckedOut
+                                    ? 'Lembur Terkunci (Sudah Pulang)'
+                                    : 'Mulai Lembur'),
                           ),
                         ),
+                        if (vm.hasStartedOvertime)
+                          AnimatedPressButton(
+                            onPressed: (vm.isBusy || !vm.canFinishOvertime)
+                                ? null
+                                : () => _submitAction('overtime-out'),
+                            backgroundColor: const Color(0xFFE0F2FE),
+                            foregroundColor: const Color(0xFF0369A1),
+                            borderColor: const Color(0xFF7DD3FC),
+                            disabledBackgroundColor: const Color(0xFFECFDF5),
+                            disabledForegroundColor: const Color(0xFF047857),
+                            disabledBorderColor: const Color(0xFF6EE7B7),
+                            icon: const Icon(Icons.check_circle_outline_rounded),
+                            label: Text(
+                              vm.hasFinishedOvertime
+                                  ? 'Selesai Lembur (${today!.overtimeCheckOut})'
+                                  : 'Selesai Lembur',
+                            ),
+                          ),
+                        AnimatedPressButton(
+                          onPressed: (vm.isBusy || !vm.canCheckOut)
+                              ? null
+                              : () => _submitAction('check-out'),
+                          backgroundColor: Colors.white,
+                          foregroundColor: AppConstants.navyPrimary,
+                          disabledBackgroundColor: vm.isOvertimeActive
+                              ? const Color(0xFFFFF8E1)
+                              : const Color(0xFFF1F5F9),
+                          disabledForegroundColor: vm.isOvertimeActive
+                              ? const Color(0xFFB45309)
+                              : AppConstants.navyBlue,
+                          disabledBorderColor: vm.isOvertimeActive
+                              ? const Color(0xFFFBBF24)
+                              : Colors.white,
+                          icon: Icon(
+                            vm.hasCheckedOut
+                                ? Icons.check_circle_rounded
+                                : Icons.logout_rounded,
+                          ),
+                          label: Text(
+                            vm.hasCheckedOut
+                                ? 'Sudah Pulang (${today!.checkOut})'
+                                : (vm.isOvertimeActive
+                                    ? 'Absen Pulang (Selesaikan Lembur Dulu)'
+                                    : 'Absen Pulang'),
+                          ),
+                        ),
+                      ],
                     ],
-                    AnimatedPressButton(
-                      onPressed: (vm.isBusy || !vm.canCheckOut)
-                          ? null
-                          : () => _submitAction('check-out'),
-                      backgroundColor: Colors.white,
-                      foregroundColor: AppConstants.navyPrimary,
-                      disabledBackgroundColor: vm.isOvertimeActive
-                          ? const Color(0xFFFFF8E1)
-                          : const Color(0xFFF1F5F9),
-                      disabledForegroundColor: vm.isOvertimeActive
-                          ? const Color(0xFFB45309)
-                          : AppConstants.navyBlue,
-                      disabledBorderColor: vm.isOvertimeActive
-                          ? const Color(0xFFFBBF24)
-                          : Colors.white,
-                      icon: Icon(
-                        vm.hasCheckedOut
-                            ? Icons.check_circle_rounded
-                            : Icons.logout_rounded,
-                      ),
-                      label: Text(
-                        vm.hasCheckedOut
-                            ? 'Sudah Pulang (${today!.checkOut})'
-                            : (vm.isOvertimeActive
-                                ? 'Absen Pulang (Selesaikan Lembur Dulu)'
-                                : 'Absen Pulang'),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
                 if (vm.hasCheckedIn) ...[
                   const SizedBox(height: 10),
