@@ -128,20 +128,20 @@ class _SpinningSinerGoLoaderState extends State<SpinningSinerGoLoader>
                   ),
                 ),
               ),
-              // Center Emblem
+              // Center Emblem (transparan elegan menyatu dengan backdrop)
               Container(
                 width: widget.size * 0.48,
                 height: widget.size * 0.48,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Colors.white,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.22),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
+                  color: widget.darkBackground
+                      ? Colors.white.withValues(alpha: 0.10)
+                      : AppConstants.navyBlue.withValues(alpha: 0.06),
+                  border: Border.all(
+                    color: widget.darkBackground
+                        ? Colors.white.withValues(alpha: 0.22)
+                        : AppConstants.navyBlue.withValues(alpha: 0.12),
+                  ),
                 ),
                 padding: const EdgeInsets.all(5),
                 child: Image.asset(
@@ -149,7 +149,7 @@ class _SpinningSinerGoLoaderState extends State<SpinningSinerGoLoader>
                   fit: BoxFit.contain,
                   errorBuilder: (_, _, _) => const Icon(
                     Icons.account_balance_rounded,
-                    color: AppConstants.navyBlue,
+                    color: AppConstants.goldBright,
                     size: 24,
                   ),
                 ),
@@ -487,7 +487,7 @@ class _AnimatedPressButtonState extends State<AnimatedPressButton> {
             ),
             child: IconTheme(
               data: IconThemeData(color: fg, size: 18),
-              child: DefaultTextStyle(
+              child: DefaultTextStyle.merge(
                 style: TextStyle(
                   color: fg,
                   fontSize: 13.5,

@@ -10,10 +10,14 @@ class AppTheme {
       surface: AppConstants.surfaceWhite,
     );
 
-    return ThemeData(
+    final base = ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppConstants.canvasBg,
+    );
+    final labelStyle = base.textTheme.labelMedium;
+
+    return base.copyWith(
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
           TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
@@ -52,6 +56,30 @@ class AppTheme {
         labelStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
         unselectedLabelStyle: TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
       ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: AppConstants.borderSlate),
+        ),
+      ),
+      dropdownMenuTheme: DropdownMenuThemeData(
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: Colors.white,
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+          ),
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white,
@@ -80,7 +108,10 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+          textStyle: base.textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -92,20 +123,23 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+          textStyle: base.textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+            fontSize: 13,
+          ),
         ),
       ),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: Colors.white,
         indicatorColor: AppConstants.navyBlue.withValues(alpha: 0.14),
         selectedIconTheme: const IconThemeData(color: AppConstants.navyBlue),
-        selectedLabelTextStyle: const TextStyle(
+        selectedLabelTextStyle: labelStyle?.copyWith(
           color: AppConstants.navyBlue,
           fontWeight: FontWeight.w700,
           fontSize: 12,
         ),
         unselectedIconTheme: const IconThemeData(color: AppConstants.textMuted),
-        unselectedLabelTextStyle: const TextStyle(
+        unselectedLabelTextStyle: labelStyle?.copyWith(
           color: AppConstants.textMuted,
           fontWeight: FontWeight.w500,
           fontSize: 11.5,

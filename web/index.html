@@ -58,7 +58,12 @@
       margin: 0;
       padding: 0;
       height: 100%;
-      background: linear-gradient(155deg, #f3f6fa 0%, #e8eff8 100%);
+      background-color: #f3f6fa;
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(11, 83, 148, 0.08), transparent 36%),
+        radial-gradient(circle at 88% 84%, rgba(244, 169, 0, 0.09), transparent 36%),
+        radial-gradient(rgba(9, 47, 89, 0.045) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 22px 22px;
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
       overflow: hidden;
     }
@@ -189,13 +194,12 @@
     }
 
     .sinergo-motion-logo {
-      width: 176px;
+      width: 196px;
       height: 112px;
-      border-radius: 18px;
-      object-fit: cover;
-      background: #ffffff;
-      box-shadow: 0 12px 28px rgba(3, 12, 28, 0.34);
-      border: 1.5px solid rgba(255, 255, 255, 0.72);
+      object-fit: contain;
+      background: transparent;
+      border: 0;
+      filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.34));
     }
 
     .sinergo-ring-box {
@@ -289,20 +293,22 @@
 
     .sinergo-core-dot {
       position: absolute;
-      width: 40px;
-      height: 40px;
+      width: 42px;
+      height: 42px;
       border-radius: 50%;
-      background: #ffffff;
+      background: rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.24);
       display: grid;
       place-items: center;
-      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
     }
 
     .sinergo-core-dot img {
-      width: 28px;
-      height: 28px;
+      width: 30px;
+      height: 30px;
       object-fit: contain;
-      border-radius: 6px;
     }
 
     .sinergo-loader-title {
@@ -441,7 +447,7 @@
         <progress aria-label="Memuat aplikasi SinerGo" class="sinergo-spinner"></progress>
         <div class="sinergo-inner-ring" aria-hidden="true"></div>
         <div class="sinergo-core-dot" aria-hidden="true">
-          <img src="icons/Icon-192.png" alt="">
+          <img src="icons/app-symbol.png" alt="">
         </div>
       </div>
       <div>

@@ -406,7 +406,7 @@ class _AdminAttendanceTabState extends State<_AdminAttendanceTab> {
                   ),
                 ),
               ),
-              DropdownButton<String>(
+              StyledDropdownPill<String>(
                 value: months.contains(_selectedMonth) ? _selectedMonth : 'ALL',
                 items: [
                   const DropdownMenuItem(value: 'ALL', child: Text('Semua Bulan')),

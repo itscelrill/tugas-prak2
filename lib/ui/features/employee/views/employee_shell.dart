@@ -742,7 +742,7 @@ class _EmployeeHistoryTabState extends State<_EmployeeHistoryTab> {
                   ),
                 ),
               ),
-              DropdownButton<String>(
+              StyledDropdownPill<String>(
                 value: months.contains(_selectedMonth) ? _selectedMonth : 'ALL',
                 items: [
                   const DropdownMenuItem(value: 'ALL', child: Text('Semua Bulan')),

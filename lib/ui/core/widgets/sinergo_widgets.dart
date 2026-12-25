@@ -194,6 +194,76 @@ class _SummaryStatCardState extends State<SummaryStatCard> {
   }
 }
 
+class StyledDropdownPill<T> extends StatelessWidget {
+  final T value;
+  final List<DropdownMenuItem<T>> items;
+  final ValueChanged<T?> onChanged;
+  final IconData prefixIcon;
+
+  const StyledDropdownPill({
+    super.key,
+    required this.value,
+    required this.items,
+    required this.onChanged,
+    this.prefixIcon = Icons.calendar_month_rounded,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: AppConstants.navyPrimary.withValues(alpha: 0.06),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<T>(
+          value: value,
+          items: items,
+          onChanged: onChanged,
+          isDense: true,
+          borderRadius: BorderRadius.circular(14),
+          dropdownColor: Colors.white,
+          focusColor: Colors.transparent,
+          icon: const Padding(
+            padding: EdgeInsets.only(left: 6),
+            child: Icon(
+              Icons.keyboard_arrow_down_rounded,
+              color: AppConstants.navyBlue,
+              size: 20,
+            ),
+          ),
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: AppConstants.navyPrimary,
+              ),
+          selectedItemBuilder: (ctx) {
+            return items.map((item) {
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(prefixIcon, size: 16, color: AppConstants.navyBlue),
+                  const SizedBox(width: 7),
+                  item.child,
+                ],
+              );
+            }).toList();
+          },
+        ),
+      ),
+    );
+  }
+}
+
 class SinerGoAppEmblem extends StatelessWidget {
   final double height;
   final bool animated;
@@ -214,34 +284,16 @@ class SinerGoAppEmblem extends StatelessWidget {
             ? 'assets/icons/sinergo-logo-motion.webp'
             : 'assets/icons/sinergo-logo.png');
 
-    return Container(
+    return SizedBox(
       height: height,
-      padding: squareSymbolOnly
-          ? const EdgeInsets.all(3)
-          : const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(squareSymbolOnly ? 10 : 14),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.85)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.16),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(squareSymbolOnly ? 7 : 10),
-        child: Image.asset(
-          asset,
-          height: height - (squareSymbolOnly ? 6 : 8),
-          fit: BoxFit.contain,
-          errorBuilder: (_, _, _) => const Icon(
-            Icons.account_balance_rounded,
-            color: AppConstants.navyBlue,
-            size: 20,
-          ),
+      child: Image.asset(
+        asset,
+        height: height,
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) => const Icon(
+          Icons.account_balance_rounded,
+          color: AppConstants.goldBright,
+          size: 22,
         ),
       ),
     );
