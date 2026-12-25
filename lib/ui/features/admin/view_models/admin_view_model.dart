@@ -60,12 +60,16 @@ class AdminViewModel extends ChangeNotifier {
     _isBusy = true;
     notifyListeners();
     try {
-      await _repo.refreshStatusAndData();
+      await _repo.refreshStatusAndData(lite: true, omitPhotos: true);
       _user = _repo.findUserById(_user.id) ?? _user;
     } finally {
       _isBusy = false;
       notifyListeners();
     }
+  }
+
+  Future<AttendanceRecord> loadRecordPhotos(AttendanceRecord record) {
+    return _repo.loadAttendancePhotosIfNeeded(record);
   }
 
   Future<void> decideLeave({

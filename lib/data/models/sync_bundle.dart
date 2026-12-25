@@ -6,6 +6,7 @@ import 'permission_request.dart';
 import 'user_account.dart';
 
 class SyncBundle {
+  final String databaseName;
   final List<UserAccount> accounts;
   final List<AttendanceRecord> attendance;
   final List<LeaveRequest> leaves;
@@ -14,6 +15,7 @@ class SyncBundle {
   final BranchPolicy branchPolicy;
 
   const SyncBundle({
+    this.databaseName = '',
     required this.accounts,
     required this.attendance,
     required this.leaves,
@@ -24,12 +26,33 @@ class SyncBundle {
 
   factory SyncBundle.empty() {
     return const SyncBundle(
+      databaseName: '',
       accounts: [],
       attendance: [],
       leaves: [],
       permissions: [],
       announcements: [],
       branchPolicy: BranchPolicy(),
+    );
+  }
+
+  SyncBundle copyWith({
+    String? databaseName,
+    List<UserAccount>? accounts,
+    List<AttendanceRecord>? attendance,
+    List<LeaveRequest>? leaves,
+    List<PermissionRequest>? permissions,
+    List<Announcement>? announcements,
+    BranchPolicy? branchPolicy,
+  }) {
+    return SyncBundle(
+      databaseName: databaseName ?? this.databaseName,
+      accounts: accounts ?? this.accounts,
+      attendance: attendance ?? this.attendance,
+      leaves: leaves ?? this.leaves,
+      permissions: permissions ?? this.permissions,
+      announcements: announcements ?? this.announcements,
+      branchPolicy: branchPolicy ?? this.branchPolicy,
     );
   }
 
@@ -48,6 +71,7 @@ class SyncBundle {
         : const BranchPolicy();
 
     return SyncBundle(
+      databaseName: (json['database'] ?? '').toString(),
       accounts: parseList(json['accounts'], UserAccount.fromJson),
       attendance: parseList(json['attendance'], AttendanceRecord.fromJson),
       leaves: parseList(json['leaves'], LeaveRequest.fromJson),

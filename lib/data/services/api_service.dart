@@ -63,18 +63,23 @@ class ApiService {
 
   Future<SyncBundle> fetchAll(
     String baseUrl, {
-    bool lite = false,
+    bool lite = true,
+    bool omitPhotos = true,
     String? userId,
   }) async {
     final query = <String, String>{};
     if (lite) query['lite'] = '1';
+    if (lite && omitPhotos) query['photos'] = '0';
     if (userId != null && userId.isNotEmpty) query['user_id'] = userId;
 
     final response = await _client
         .get(_buildUri(baseUrl, 'fetch_all', query))
-        .timeout(const Duration(seconds: 25));
+        .timeout(const Duration(seconds: 15));
     if (response.statusCode != 200) {
       throw Exception('Gagal mengambil data (HTTP ${response.statusCode}).');
+    }
+    if (response.body.length < 250000) {
+      return _parseSyncBundle(response.body);
     }
     return compute(_parseSyncBundle, response.body);
   }
@@ -82,15 +87,16 @@ class ApiService {
   Future<Map<String, dynamic>> _postJson(
     String baseUrl,
     String action,
-    Map<String, dynamic> body,
-  ) async {
+    Map<String, dynamic> body, {
+    Duration timeout = const Duration(seconds: 20),
+  }) async {
     final response = await _client
         .post(
           _buildUri(baseUrl, action),
           headers: const {'Content-Type': 'application/json; charset=UTF-8'},
           body: jsonEncode(body),
         )
-        .timeout(const Duration(seconds: 20));
+        .timeout(timeout);
     final decoded = jsonDecode(response.body);
     if (decoded is! Map<String, dynamic>) {
       throw Exception('Respon server tidak valid (HTTP ${response.statusCode}).');
@@ -101,8 +107,45 @@ class ApiService {
     return decoded;
   }
 
-  Future<void> saveAttendance(String baseUrl, AttendanceRecord record) async {
-    await _postJson(baseUrl, 'save_attendance', {'record': record.toJson()});
+  Future<AttendanceRecord> saveAttendance(
+    String baseUrl,
+    AttendanceRecord record,
+  ) async {
+    final res = await _postJson(
+      baseUrl,
+      'save_attendance',
+      {'record': record.toJson()},
+    );
+    final rawRecord = res['record'];
+    if (rawRecord is Map) {
+      return AttendanceRecord.fromJson(Map<String, dynamic>.from(rawRecord));
+    }
+    return record;
+  }
+
+  Future<Map<String, String?>> fetchAttendancePhotos(
+    String baseUrl,
+    String attendanceId,
+  ) async {
+    final response = await _client
+        .get(_buildUri(baseUrl, 'get_attendance_photos', {'id': attendanceId}))
+        .timeout(const Duration(seconds: 10));
+    if (response.statusCode != 200) {
+      throw Exception('Gagal memuat foto (HTTP ${response.statusCode}).');
+    }
+    final decoded = jsonDecode(response.body);
+    if (decoded is! Map<String, dynamic> || decoded['success'] != true) {
+      throw Exception(
+        (decoded is Map ? decoded['message'] : null)?.toString() ??
+            'Foto presensi tidak ditemukan.',
+      );
+    }
+    return {
+      'checkInPhoto': decoded['checkInPhoto']?.toString(),
+      'checkOutPhoto': decoded['checkOutPhoto']?.toString(),
+      'overtimeCheckInPhoto': decoded['overtimeCheckInPhoto']?.toString(),
+      'overtimeCheckOutPhoto': decoded['overtimeCheckOutPhoto']?.toString(),
+    };
   }
 
   Future<void> syncAll(
@@ -239,13 +282,18 @@ class ApiService {
     required String event,
   }) async {
     try {
-      await _postJson(baseUrl, 'user_presence', {
-        'action': 'user_presence',
-        'user_id': userId,
-        'employee_name': employeeName,
-        'event': event,
-        'device_info': kIsWeb ? 'Flutter Web' : 'Flutter App',
-      });
+      await _postJson(
+        baseUrl,
+        'user_presence',
+        {
+          'action': 'user_presence',
+          'user_id': userId,
+          'employee_name': employeeName,
+          'event': event,
+          'device_info': kIsWeb ? 'Flutter Web' : 'Flutter App',
+        },
+        timeout: const Duration(seconds: 4),
+      );
     } catch (_) {
       // Presence logging bersifat best-effort agar tidak mengganggu alur utama.
     }

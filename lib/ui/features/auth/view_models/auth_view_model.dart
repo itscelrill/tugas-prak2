@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../../../../core/security/password_hasher.dart';
 import '../../../../core/utils/uuid_helper.dart';
@@ -155,7 +156,7 @@ class AuthViewModel extends ChangeNotifier {
   Future<void> logout() async {
     final user = _currentUser;
     _currentUser = null;
-    await _repo.logout(user);
     notifyListeners();
+    unawaited(_repo.logout(user));
   }
 }

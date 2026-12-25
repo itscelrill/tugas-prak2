@@ -1,5 +1,9 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sinergo_absensi/core/security/password_hasher.dart';
 import 'package:sinergo_absensi/core/theme/app_theme.dart';
 import 'package:sinergo_absensi/core/utils/date_time_utils.dart';
@@ -415,5 +419,89 @@ void main() {
     );
     expect(find.text('Portal Kepala Cabang & Admin'), findsOneWidget);
     expect(find.text('Total Pegawai'), findsOneWidget);
+  });
+
+  test('Fast clock-in/out (saveAttendance) and instant logout avoid slow blocking calls', () async {
+    SharedPreferences.setMockInitialValues({'sinergo_active_user_id_v1': empUser.id});
+    final calledActions = <String>[];
+    final today = DateTimeUtils.toIsoDate(DateTimeUtils.nowWib());
+
+    final mockClient = MockClient((request) async {
+      final action = request.url.queryParameters['action'] ?? '';
+      calledActions.add(action);
+
+      if (action == 'fetch_all') {
+        expect(request.url.queryParameters['lite'], '1');
+        expect(request.url.queryParameters['photos'], '0');
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'database': 'db_absensi_tugas2',
+            'accounts': [empUser.toJson()],
+            'attendance': [],
+            'leaves': [],
+            'permissions': [],
+            'announcements': [],
+            'branchPolicy': {'checkinTime': '07:30', 'checkoutTime': '17:00'},
+          }),
+          200,
+        );
+      }
+
+      if (action == 'save_attendance') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'message': 'OK',
+            'record': body['record'],
+          }),
+          200,
+        );
+      }
+
+      if (action == 'user_presence') {
+        await Future<void>.delayed(const Duration(seconds: 2));
+        return http.Response(jsonEncode({'success': true}), 200);
+      }
+
+      return http.Response(jsonEncode({'success': true}), 200);
+    });
+
+    final repo = AttendanceRepository(
+      apiService: ApiService(client: mockClient),
+      storageService: LocalStorageService(),
+    );
+
+    await repo.init();
+    expect(calledActions, ['fetch_all']);
+
+    calledActions.clear();
+    final record = AttendanceRecord(
+      id: 'att-fast-1',
+      userId: empUser.id,
+      name: empUser.fullName,
+      date: today,
+      checkIn: '07.30',
+      checkInPhoto: 'data:image/jpeg;base64,fastphoto',
+    );
+    await repo.saveAttendance(record);
+
+    // UI bundle ter-update seketika setelah save_attendance tanpa menunggu status / fetch_all penuh
+    expect(repo.bundle.attendance.length, 1);
+    expect(repo.bundle.attendance.first.checkIn, '07.30');
+    expect(repo.bundle.attendance.first.checkInPhoto, 'data:image/jpeg;base64,fastphoto');
+    expect(calledActions.first, 'save_attendance');
+
+    // Uji AuthViewModel.logout() langsung keluar seketika walau user_presence lambat (2 detik)
+    final authVm = AuthViewModel(repository: repo);
+    await authVm.initialize();
+    expect(authVm.currentUser?.id, empUser.id);
+
+    final sw = Stopwatch()..start();
+    await authVm.logout();
+    sw.stop();
+    expect(authVm.currentUser, isNull);
+    expect(sw.elapsedMilliseconds < 500, isTrue);
   });
 }

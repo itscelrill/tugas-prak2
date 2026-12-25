@@ -110,7 +110,7 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
 
     final ctrl = CameraController(
       cameras[idx],
-      ResolutionPreset.medium,
+      ResolutionPreset.low,
       enableAudio: false,
       imageFormatGroup: ImageFormatGroup.jpeg,
     );
@@ -148,7 +148,8 @@ class _CameraCaptureDialogState extends State<CameraCaptureDialog> {
         setState(() => _cameraError = 'Hasil foto kosong. Silakan coba ulang.');
         return;
       }
-      final dataUrl = widget.cameraService.encodeJpegDataUrl(bytes);
+      final dataUrl = await widget.cameraService.encodeCompactJpegDataUrl(bytes);
+      if (!mounted) return;
       setState(() {
         _capturedBytes = bytes;
         _capturedDataUrl = dataUrl;

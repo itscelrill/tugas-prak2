@@ -309,7 +309,12 @@ class _AdminDashboardTab extends StatelessWidget {
                     );
                     return ListTile(
                       contentPadding: EdgeInsets.zero,
-                      onTap: () => showAttendanceDetailModal(context, r, policy),
+                      onTap: () => showAttendanceDetailModal(
+                        context,
+                        r,
+                        policy,
+                        loadPhotos: vm.loadRecordPhotos,
+                      ),
                       title: Text(
                         r.name,
                         style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
@@ -431,7 +436,12 @@ class _AdminAttendanceTabState extends State<_AdminAttendanceTab> {
                     );
                     return Card(
                       child: ListTile(
-                        onTap: () => showAttendanceDetailModal(context, r, vm.branchPolicy),
+                        onTap: () => showAttendanceDetailModal(
+                          context,
+                          r,
+                          vm.branchPolicy,
+                          loadPhotos: vm.loadRecordPhotos,
+                        ),
                         title: Text(
                           '${r.name} • ${DateTimeUtils.formatDateId(r.date)}',
                           style: const TextStyle(fontWeight: FontWeight.w700),

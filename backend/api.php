@@ -431,39 +431,45 @@ if ($action === 'fetch_all') {
 
     try {
 
-        try {
+        $isLite = isset($_GET['lite']) && ($_GET['lite'] === '1' || $_GET['lite'] === 'true');
+        $omitPhotos = isset($_GET['photos']) && ($_GET['photos'] === '0' || $_GET['photos'] === 'false');
+        $liteUid = trim((string)($_GET['user_id'] ?? ''));
 
-            $pdo->exec("ALTER TABLE `users` ADD COLUMN `nip` VARCHAR(50) DEFAULT NULL AFTER `full_name`");
+        if (!$isLite) {
+            try {
 
-        } catch (Throwable $e) {}
+                $pdo->exec("ALTER TABLE `users` ADD COLUMN `nip` VARCHAR(50) DEFAULT NULL AFTER `full_name`");
 
-        try {
+            } catch (Throwable $e) {}
 
-            $pdo->exec("ALTER TABLE `users` ADD COLUMN `end_of_tenure` VARCHAR(50) DEFAULT NULL AFTER `specialization`");
+            try {
 
-        } catch (Throwable $e) {}
+                $pdo->exec("ALTER TABLE `users` ADD COLUMN `end_of_tenure` VARCHAR(50) DEFAULT NULL AFTER `specialization`");
 
-        try {
+            } catch (Throwable $e) {}
 
-            $pdo->exec("ALTER TABLE `permission_requests` ADD COLUMN `approved_by` VARCHAR(100) DEFAULT NULL AFTER `status`");
+            try {
 
-            $pdo->exec("ALTER TABLE `permission_requests` ADD COLUMN `approved_at` DATETIME DEFAULT NULL AFTER `approved_by`");
+                $pdo->exec("ALTER TABLE `permission_requests` ADD COLUMN `approved_by` VARCHAR(100) DEFAULT NULL AFTER `status`");
 
-            $pdo->exec("ALTER TABLE `permission_requests` ADD COLUMN `approval_note` TEXT DEFAULT NULL AFTER `approved_at`");
+                $pdo->exec("ALTER TABLE `permission_requests` ADD COLUMN `approved_at` DATETIME DEFAULT NULL AFTER `approved_by`");
 
-        } catch (Throwable $e) {}
+                $pdo->exec("ALTER TABLE `permission_requests` ADD COLUMN `approval_note` TEXT DEFAULT NULL AFTER `approved_at`");
 
-        // Pastikan akun test & data akun yang telah dihapus permanen ikut terhapus dari basis data
+            } catch (Throwable $e) {}
 
-        $pdo->exec("DELETE FROM `users` WHERE `id` LIKE 'test%' OR `id` = '3bbacfa0-b1cf-426a-bb06-c0bdc19fb36d' OR `email` LIKE '%@example.com' OR `email` LIKE '%.test@%' OR LOWER(`email`) LIKE '%muhammadkevinsaudulloh%' OR `username` LIKE '%test%' OR LOWER(`username`) LIKE '%muhammadkevinsaudulloh%' OR `full_name` LIKE '%Test Name%' OR `full_name` LIKE '%Bambang Sudrajat%' OR LOWER(`full_name`) LIKE '%kevin saudulloh%' OR LOWER(`full_name`) LIKE '%muhammad kevin%'");
+            // Pastikan akun test & data akun yang telah dihapus permanen ikut terhapus dari basis data
 
-        $pdo->exec("DELETE FROM `attendance` WHERE `id` IN ('f18dc4be-1c59-4a7f-aeeb-24d450bc6001', '3a2e53d4-4d43-4175-92a1-e7158bc80ed8') OR `user_id` = '3bbacfa0-b1cf-426a-bb06-c0bdc19fb36d' OR LOWER(`employee_name`) LIKE '%kevin saudulloh%' OR LOWER(`employee_name`) LIKE '%muhammad kevin%'");
+            $pdo->exec("DELETE FROM `users` WHERE `id` LIKE 'test%' OR `id` = '3bbacfa0-b1cf-426a-bb06-c0bdc19fb36d' OR `email` LIKE '%@example.com' OR `email` LIKE '%.test@%' OR LOWER(`email`) LIKE '%muhammadkevinsaudulloh%' OR `username` LIKE '%test%' OR LOWER(`username`) LIKE '%muhammadkevinsaudulloh%' OR `full_name` LIKE '%Test Name%' OR `full_name` LIKE '%Bambang Sudrajat%' OR LOWER(`full_name`) LIKE '%kevin saudulloh%' OR LOWER(`full_name`) LIKE '%muhammad kevin%'");
 
-        $pdo->exec("DELETE FROM `leave_requests` WHERE `id` IN ('leave-waiting-001', 'leave-held-001', 'leave-rejected-001', '87900f2b-dc33-4e79-9f95-f61b5fbc4b58') OR `id` LIKE 'leave-%-001' OR `user_id` = '3bbacfa0-b1cf-426a-bb06-c0bdc19fb36d' OR LOWER(`employee_name`) LIKE '%kevin saudulloh%' OR LOWER(`employee_name`) LIKE '%muhammad kevin%'");
+            $pdo->exec("DELETE FROM `attendance` WHERE `id` IN ('f18dc4be-1c59-4a7f-aeeb-24d450bc6001', '3a2e53d4-4d43-4175-92a1-e7158bc80ed8') OR `user_id` = '3bbacfa0-b1cf-426a-bb06-c0bdc19fb36d' OR LOWER(`employee_name`) LIKE '%kevin saudulloh%' OR LOWER(`employee_name`) LIKE '%muhammad kevin%'");
 
-        $pdo->exec("DELETE FROM `permission_requests` WHERE `id` IN ('perm-waiting-001', 'perm-held-001', 'perm-rejected-001', 'af7b2e73-de56-4423-bb96-59b8e1681253') OR `id` LIKE 'perm-%-001' OR `user_id` = '3bbacfa0-b1cf-426a-bb06-c0bdc19fb36d' OR LOWER(`employee_name`) LIKE '%kevin saudulloh%' OR LOWER(`employee_name`) LIKE '%muhammad kevin%'");
+            $pdo->exec("DELETE FROM `leave_requests` WHERE `id` IN ('leave-waiting-001', 'leave-held-001', 'leave-rejected-001', '87900f2b-dc33-4e79-9f95-f61b5fbc4b58') OR `id` LIKE 'leave-%-001' OR `user_id` = '3bbacfa0-b1cf-426a-bb06-c0bdc19fb36d' OR LOWER(`employee_name`) LIKE '%kevin saudulloh%' OR LOWER(`employee_name`) LIKE '%muhammad kevin%'");
 
-        $pdo->exec("DELETE FROM `otp` WHERE LOWER(`nomor`) LIKE '%muhammadkevinsaudulloh%'");
+            $pdo->exec("DELETE FROM `permission_requests` WHERE `id` IN ('perm-waiting-001', 'perm-held-001', 'perm-rejected-001', 'af7b2e73-de56-4423-bb96-59b8e1681253') OR `id` LIKE 'perm-%-001' OR `user_id` = '3bbacfa0-b1cf-426a-bb06-c0bdc19fb36d' OR LOWER(`employee_name`) LIKE '%kevin saudulloh%' OR LOWER(`employee_name`) LIKE '%muhammad kevin%'");
+
+            $pdo->exec("DELETE FROM `otp` WHERE LOWER(`nomor`) LIKE '%muhammadkevinsaudulloh%'");
+        }
 
         // Tutup lembur otomatis apabila sudah melewati batas jam lembur yang diatur admin
 
@@ -471,9 +477,24 @@ if ($action === 'fetch_all') {
 
         $branchPolicy = fetchBranchPolicy($pdo);
 
-        $users = $pdo->query("SELECT id, username, full_name, nip, email, phone, avatar, gender, domicile, birth_date, specialization, end_of_tenure, institution, is_phone_verified, is_email_verified, role, password_salt, password_hash FROM `users`")->fetchAll();
+        if ($isLite) {
+            if ($liteUid !== '' && !$omitPhotos) {
+                $uStmt = $pdo->prepare("SELECT id, username, full_name, nip, email, phone, CASE WHEN id = ? OR LENGTH(COALESCE(avatar, '')) <= 1024 THEN avatar ELSE '' END AS avatar, gender, domicile, birth_date, specialization, end_of_tenure, institution, is_phone_verified, is_email_verified, role, password_salt, password_hash FROM `users`");
+                $uStmt->execute([$liteUid]);
+                $users = $uStmt->fetchAll();
 
-        $attendance = $pdo->query("SELECT * FROM `attendance` ORDER BY `date` DESC, `check_in` DESC")->fetchAll();
+                $aStmt = $pdo->prepare("SELECT id, user_id, employee_name, `date`, check_in, check_out, overtime_check_in, overtime_check_out, note, CASE WHEN user_id = ? THEN check_in_photo ELSE NULL END AS check_in_photo, CASE WHEN user_id = ? THEN check_out_photo ELSE NULL END AS check_out_photo, CASE WHEN user_id = ? THEN overtime_check_in_photo ELSE NULL END AS overtime_check_in_photo, CASE WHEN user_id = ? THEN overtime_check_out_photo ELSE NULL END AS overtime_check_out_photo, check_in_location, check_out_location, overtime_check_in_location, overtime_check_out_location FROM `attendance` ORDER BY `date` DESC, `check_in` DESC");
+                $aStmt->execute([$liteUid, $liteUid, $liteUid, $liteUid]);
+                $attendance = $aStmt->fetchAll();
+            } else {
+                $users = $pdo->query("SELECT id, username, full_name, nip, email, phone, CASE WHEN LENGTH(COALESCE(avatar, '')) <= 1024 THEN avatar ELSE '' END AS avatar, gender, domicile, birth_date, specialization, end_of_tenure, institution, is_phone_verified, is_email_verified, role, password_salt, password_hash FROM `users`")->fetchAll();
+                $attendance = $pdo->query("SELECT id, user_id, employee_name, `date`, check_in, check_out, overtime_check_in, overtime_check_out, note, NULL AS check_in_photo, NULL AS check_out_photo, NULL AS overtime_check_in_photo, NULL AS overtime_check_out_photo, check_in_location, check_out_location, overtime_check_in_location, overtime_check_out_location FROM `attendance` ORDER BY `date` DESC, `check_in` DESC")->fetchAll();
+            }
+        } else {
+            $users = $pdo->query("SELECT id, username, full_name, nip, email, phone, avatar, gender, domicile, birth_date, specialization, end_of_tenure, institution, is_phone_verified, is_email_verified, role, password_salt, password_hash FROM `users`")->fetchAll();
+
+            $attendance = $pdo->query("SELECT * FROM `attendance` ORDER BY `date` DESC, `check_in` DESC")->fetchAll();
+        }
 
         $leaves = $pdo->query("SELECT * FROM `leave_requests` ORDER BY `start_date` DESC")->fetchAll();
 
@@ -601,15 +622,13 @@ if ($action === 'fetch_all') {
 
         $formattedAnnouncements = array_map('formatAnnouncementRow', $annRows);
 
-        $isLite = isset($_GET['lite']) && ($_GET['lite'] === '1' || $_GET['lite'] === 'true');
-        if ($isLite) {
-            applyLitePayloadFilterToResponse($users, $formattedAtt, $_GET['user_id'] ?? '');
-        }
         $presenceBundle = fetchPresenceAndLogs($pdo, $isLite);
 
         echo json_encode([
 
             'success' => true,
+
+            'database' => DB_NAME,
 
             'accounts' => $users,
 
@@ -1818,7 +1837,12 @@ if ($action === 'save_attendance' && (($_SERVER['REQUEST_METHOD'] ?? '') === 'PO
 
         }
 
-        sendApiResponse(['success' => true, 'message' => 'Presensi berhasil disimpan ke basis data.', 'record' => $att]);
+        $rowStmt = $pdo->prepare("SELECT * FROM `attendance` WHERE `id` = ? LIMIT 1");
+        $rowStmt->execute([$savedId]);
+        $savedRow = $rowStmt->fetch(PDO::FETCH_ASSOC);
+        $formattedSaved = $savedRow ? formatAttendanceDbRow($savedRow) : $att;
+
+        sendApiResponse(['success' => true, 'message' => 'Presensi berhasil disimpan ke basis data.', 'record' => $formattedSaved]);
 
     } catch (Throwable $e) {
 
@@ -1826,6 +1850,31 @@ if ($action === 'save_attendance' && (($_SERVER['REQUEST_METHOD'] ?? '') === 'PO
 
     }
 
+}
+
+if ($action === 'get_attendance_photos') {
+    $id = trim((string)($_GET['id'] ?? ($parsed['id'] ?? '')));
+    if ($id === '') {
+        sendApiResponse(['success' => false, 'message' => 'Parameter id presensi wajib diisi.'], 400);
+    }
+    try {
+        $stmt = $pdo->prepare("SELECT id, check_in_photo, check_out_photo, overtime_check_in_photo, overtime_check_out_photo FROM `attendance` WHERE `id` = ? LIMIT 1");
+        $stmt->execute([$id]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            sendApiResponse(['success' => false, 'message' => 'Data presensi tidak ditemukan.'], 404);
+        }
+        sendApiResponse([
+            'success' => true,
+            'id' => $row['id'],
+            'checkInPhoto' => $row['check_in_photo'],
+            'checkOutPhoto' => $row['check_out_photo'],
+            'overtimeCheckInPhoto' => $row['overtime_check_in_photo'],
+            'overtimeCheckOutPhoto' => $row['overtime_check_out_photo'],
+        ]);
+    } catch (Throwable $e) {
+        sendApiResponse(['success' => false, 'message' => 'Gagal memuat foto presensi: ' . $e->getMessage()], 500);
+    }
 }
 
 // 4F. Hapus Akun Karyawan Beserta Seluruh Data Terkait Secara Permanen

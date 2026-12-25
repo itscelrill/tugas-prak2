@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:pointycastle/export.dart';
 import '../constants/app_constants.dart';
+import 'pbkdf2_platform_stub.dart' if (dart.library.js_interop) 'pbkdf2_platform_web.dart';
 
 class PasswordHashPair {
   final String saltBase64;
@@ -40,13 +41,10 @@ class PasswordHasher {
     final saltBytes = Uint8List.fromList(
       List<int>.generate(16, (_) => rng.nextInt(256)),
     );
-    final hashBytes = await compute(
-      _derivePbkdf2Bytes,
-      _Pbkdf2Input(
-        password: password,
-        saltBytes: saltBytes,
-        iterations: AppConstants.passwordHashIterations,
-      ),
+    final hashBytes = await _deriveFast(
+      password: password,
+      saltBytes: saltBytes,
+      iterations: AppConstants.passwordHashIterations,
     );
     return PasswordHashPair(
       saltBase64: base64Encode(saltBytes),
@@ -63,18 +61,35 @@ class PasswordHasher {
     try {
       final saltBytes = base64Decode(saltBase64.trim());
       final expectedBytes = base64Decode(expectedHashBase64.trim());
-      final candidateBytes = await compute(
-        _derivePbkdf2Bytes,
-        _Pbkdf2Input(
-          password: password,
-          saltBytes: Uint8List.fromList(saltBytes),
-          iterations: AppConstants.passwordHashIterations,
-        ),
+      final saltUint8 = Uint8List.fromList(saltBytes);
+      final candidateBytes = await _deriveFast(
+        password: password,
+        saltBytes: saltUint8,
+        iterations: AppConstants.passwordHashIterations,
       );
       return _constantTimeEquals(candidateBytes, expectedBytes);
     } catch (_) {
       return false;
     }
+  }
+
+  static Future<Uint8List> _deriveFast({
+    required String password,
+    required Uint8List saltBytes,
+    required int iterations,
+  }) async {
+    final nativeOrWeb = await derivePbkdf2Platform(password, saltBytes, iterations);
+    if (nativeOrWeb != null && nativeOrWeb.length == 32) {
+      return nativeOrWeb;
+    }
+    return compute(
+      _derivePbkdf2Bytes,
+      _Pbkdf2Input(
+        password: password,
+        saltBytes: saltBytes,
+        iterations: iterations,
+      ),
+    );
   }
 
   static bool _constantTimeEquals(List<int> a, List<int> b) {

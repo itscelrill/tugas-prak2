@@ -624,6 +624,7 @@ class _EmployeeHomeTabState extends State<_EmployeeHomeTab> {
 
   Future<void> _submitAction(String action) async {
     final label = _actionLabel(action);
+    widget.vm.prefetchLocation();
     final captured = await CameraCaptureDialog.show(
       context,
       cameraService: widget.vm.cameraService,
@@ -741,7 +742,12 @@ class _EmployeeHistoryTabState extends State<_EmployeeHistoryTab> {
                     );
                     return Card(
                       child: ListTile(
-                        onTap: () => showAttendanceDetailModal(context, r, widget.vm.branchPolicy),
+                        onTap: () => showAttendanceDetailModal(
+                          context,
+                          r,
+                          widget.vm.branchPolicy,
+                          loadPhotos: widget.vm.loadRecordPhotos,
+                        ),
                         title: Text(
                           DateTimeUtils.formatDateId(r.date, withDay: true),
                           style: const TextStyle(fontWeight: FontWeight.w700),
@@ -777,8 +783,9 @@ class _EmployeeHistoryTabState extends State<_EmployeeHistoryTab> {
 void showAttendanceDetailModal(
   BuildContext context,
   AttendanceRecord r,
-  dynamic policy,
-) {
+  dynamic policy, {
+  Future<AttendanceRecord> Function(AttendanceRecord)? loadPhotos,
+}) {
   Uint8List? decodeDataUrl(String? url) {
     if (url == null || !url.contains(',')) return null;
     try {
@@ -788,53 +795,88 @@ void showAttendanceDetailModal(
     }
   }
 
-  final inBytes = decodeDataUrl(r.checkInPhoto);
-  final outBytes = decodeDataUrl(r.checkOutPhoto);
+  final hasLocalPhoto = (r.checkInPhoto ?? '').isNotEmpty ||
+      (r.checkOutPhoto ?? '').isNotEmpty ||
+      (r.overtimeCheckInPhoto ?? '').isNotEmpty ||
+      (r.overtimeCheckOutPhoto ?? '').isNotEmpty;
+  final photoFuture = (!hasLocalPhoto && loadPhotos != null)
+      ? loadPhotos(r)
+      : Future<AttendanceRecord>.value(r);
+
+  Widget buildPhotoBlock(String label, String? url) {
+    final bytes = decodeDataUrl(url);
+    if (bytes == null) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 10),
+        Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 4),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Image.memory(bytes, height: 150, fit: BoxFit.cover),
+        ),
+      ],
+    );
+  }
 
   showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: Text('${r.name} • ${DateTimeUtils.formatDateId(r.date)}'),
       content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Jam Masuk: ${r.checkIn ?? '-'}'),
-            Text('Jam Pulang: ${r.checkOut ?? '-'}'),
-            if ((r.overtimeCheckIn ?? '').isNotEmpty)
-              Text('Lembur: ${r.overtimeCheckIn} s/d ${r.overtimeCheckOut ?? '-'}'),
-            if (r.note.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text('Catatan: ${r.note}'),
-            ],
-            if (r.checkInLocation != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                'Lokasi Masuk: ${r.checkInLocation!.locationName ?? '-'} '
-                '(${r.checkInLocation!.distance ?? 0} m)\n${r.checkInLocation!.address ?? ''}',
-                style: const TextStyle(fontSize: 12, color: AppConstants.textMuted),
-              ),
-            ],
-            if (inBytes != null) ...[
-              const SizedBox(height: 10),
-              const Text('Swafoto Masuk:', style: TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 4),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: Image.memory(inBytes, height: 150, fit: BoxFit.cover),
-              ),
-            ],
-            if (outBytes != null) ...[
-              const SizedBox(height: 10),
-              const Text('Swafoto Pulang:', style: TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 4),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: Image.memory(outBytes, height: 150, fit: BoxFit.cover),
-              ),
-            ],
-          ],
+        child: FutureBuilder<AttendanceRecord>(
+          future: photoFuture,
+          initialData: r,
+          builder: (context, snapshot) {
+            final rec = snapshot.data ?? r;
+            final isLoadingPhoto =
+                snapshot.connectionState == ConnectionState.waiting && !hasLocalPhoto;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Jam Masuk: ${rec.checkIn ?? '-'}'),
+                Text('Jam Pulang: ${rec.checkOut ?? '-'}'),
+                if ((rec.overtimeCheckIn ?? '').isNotEmpty)
+                  Text('Lembur: ${rec.overtimeCheckIn} s/d ${rec.overtimeCheckOut ?? '-'}'),
+                if (rec.note.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text('Catatan: ${rec.note}'),
+                ],
+                if (rec.checkInLocation != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Lokasi Masuk: ${rec.checkInLocation!.locationName ?? '-'} '
+                    '(${rec.checkInLocation!.distance ?? 0} m)\n${rec.checkInLocation!.address ?? ''}',
+                    style: const TextStyle(fontSize: 12, color: AppConstants.textMuted),
+                  ),
+                ],
+                if (isLoadingPhoto)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        SizedBox(width: 8),
+                        Text(
+                          'Memuat foto presensi...',
+                          style: TextStyle(fontSize: 12, color: AppConstants.textMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                buildPhotoBlock('Swafoto Masuk:', rec.checkInPhoto),
+                buildPhotoBlock('Swafoto Pulang:', rec.checkOutPhoto),
+                buildPhotoBlock('Swafoto Mulai Lembur:', rec.overtimeCheckInPhoto),
+                buildPhotoBlock('Swafoto Selesai Lembur:', rec.overtimeCheckOutPhoto),
+              ],
+            );
+          },
         ),
       ),
       actions: [
