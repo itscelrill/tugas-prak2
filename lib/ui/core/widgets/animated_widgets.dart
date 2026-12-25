@@ -143,9 +143,9 @@ class _SpinningSinerGoLoaderState extends State<SpinningSinerGoLoader>
                     ),
                   ],
                 ),
-                padding: const EdgeInsets.all(6),
+                padding: const EdgeInsets.all(5),
                 child: Image.asset(
-                  'assets/icons/app-icon-192.png',
+                  'assets/icons/app-symbol.png',
                   fit: BoxFit.contain,
                   errorBuilder: (_, _, _) => const Icon(
                     Icons.account_balance_rounded,

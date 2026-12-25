@@ -18,6 +18,7 @@ import 'package:sinergo_absensi/data/services/camera_service.dart';
 import 'package:sinergo_absensi/data/services/local_storage_service.dart';
 import 'package:sinergo_absensi/data/services/location_service.dart';
 import 'package:sinergo_absensi/ui/core/widgets/animated_widgets.dart';
+import 'package:sinergo_absensi/ui/core/widgets/sinergo_widgets.dart';
 import 'package:sinergo_absensi/ui/features/admin/view_models/admin_view_model.dart';
 import 'package:sinergo_absensi/ui/features/admin/views/admin_shell.dart';
 import 'package:sinergo_absensi/ui/features/auth/view_models/auth_view_model.dart';
@@ -295,6 +296,7 @@ void main() {
 
     expect(find.text('Masuk ke SinerGo'), findsOneWidget);
     expect(find.text('Masuk Sekarang'), findsOneWidget);
+    expect(find.byType(SinerGoAppEmblem), findsWidgets);
 
     final registerBtn = find.text('Pegawai baru? Daftar akun');
     await tester.ensureVisible(registerBtn);
@@ -331,6 +333,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Halo, Calvin Emerson Leonardi'), findsOneWidget);
+    expect(find.byType(SinerGoAppEmblem), findsOneWidget);
     // Kamera tidak muncul terus-menerus di halaman utama, hanya muncul saat menekan tombol absen
     expect(find.text('Mode Kamera Live Wajib (Tanpa Album)'), findsNothing);
     expect(find.text('Kamera Live'), findsNothing);

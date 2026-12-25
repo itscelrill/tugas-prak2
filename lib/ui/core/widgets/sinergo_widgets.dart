@@ -194,6 +194,60 @@ class _SummaryStatCardState extends State<SummaryStatCard> {
   }
 }
 
+class SinerGoAppEmblem extends StatelessWidget {
+  final double height;
+  final bool animated;
+  final bool squareSymbolOnly;
+
+  const SinerGoAppEmblem({
+    super.key,
+    this.height = 40,
+    this.animated = false,
+    this.squareSymbolOnly = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final asset = squareSymbolOnly
+        ? 'assets/icons/app-symbol.png'
+        : (animated
+            ? 'assets/icons/sinergo-logo-motion.webp'
+            : 'assets/icons/sinergo-logo.png');
+
+    return Container(
+      height: height,
+      padding: squareSymbolOnly
+          ? const EdgeInsets.all(3)
+          : const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(squareSymbolOnly ? 10 : 14),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.85)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.16),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(squareSymbolOnly ? 7 : 10),
+        child: Image.asset(
+          asset,
+          height: height - (squareSymbolOnly ? 6 : 8),
+          fit: BoxFit.contain,
+          errorBuilder: (_, _, _) => const Icon(
+            Icons.account_balance_rounded,
+            color: AppConstants.navyBlue,
+            size: 20,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class BrandLogosRow extends StatelessWidget {
   final double height;
   final bool darkBackground;

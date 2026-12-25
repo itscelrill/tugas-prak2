@@ -129,8 +129,16 @@ class _LoginScreenState extends State<LoginScreen> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const BrandLogosRow(height: 30, darkBackground: true),
-                  const SizedBox(height: 28),
+                  const Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      SinerGoAppEmblem(height: 62, animated: true),
+                      BrandLogosRow(height: 28, darkBackground: true),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -216,7 +224,18 @@ class _LoginScreenState extends State<LoginScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (!isWide) ...[
-                      const Center(child: BrandLogosRow(height: 26)),
+                      const Center(
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            SinerGoAppEmblem(height: 46, animated: true),
+                            BrandLogosRow(height: 24),
+                          ],
+                        ),
+                      ),
                       const SizedBox(height: 14),
                     ],
                     Wrap(

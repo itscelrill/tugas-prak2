@@ -71,9 +71,11 @@ class _EmployeeShellState extends State<EmployeeShell> {
           appBar: AppBar(
             title: Row(
               children: [
+                const SinerGoAppEmblem(height: 30, squareSymbolOnly: true),
+                const SizedBox(width: 10),
                 if (isWide) ...[
                   const BrandLogosRow(height: 22, darkBackground: true),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                 ],
                 Expanded(
                   child: Text(

@@ -153,12 +153,14 @@ class _SplashLoadingView extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const BrandLogosRow(height: 24, darkBackground: true),
-                      const SizedBox(height: 24),
+                      const SinerGoAppEmblem(height: 84, animated: true),
+                      const SizedBox(height: 14),
+                      const BrandLogosRow(height: 22, darkBackground: true),
+                      const SizedBox(height: 20),
                       const SpinningSinerGoLoader(
                         title: 'SinerGo Digital Presensi',
                         subtitle: 'Menghubungkan ke database MySQL Laragon...',
-                        size: 112,
+                        size: 98,
                         darkBackground: true,
                       ),
                       const SizedBox(height: 18),
